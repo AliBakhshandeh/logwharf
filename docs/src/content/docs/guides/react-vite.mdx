@@ -1,0 +1,68 @@
+---
+title: React with Vite
+description: Use logwharf in a React app that has no server of its own.
+sidebar:
+  order: 2
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+The browser part works in any React app. The only question is where its lines go, because a Vite app has no server of its own.
+
+## Configure the browser
+
+Either at the top of the entry file:
+
+```ts
+// src/main.tsx
+import { configureLogger } from "logwharf";
+
+configureLogger({ service: "web", level: "warn", clientLogs: { path: "https://api.example.com/client-logs" } });
+```
+
+or with the provider at the root:
+
+```tsx
+import { LogwharfProvider } from "logwharf/react";
+
+root.render(
+  <LogwharfProvider config={{ service: "web", clientLogs: { path: "https://api.example.com/client-logs" } }}>
+    <App />
+  </LogwharfProvider>,
+);
+```
+
+Both do the same. Call `configureLogger` before anything logs; code that runs at import time, before the call, uses the defaults.
+
+## Choose where the lines go
+
+**Your API on another domain.** Set `clientLogs.path` to a full URL, as above. The browser sends with `fetch`, without cookies. Your API must answer CORS for your site:
+
+| | |
+|---|---|
+| `Access-Control-Allow-Origin` | your site, for example `https://app.example.com` |
+| `Access-Control-Allow-Methods` | `POST, OPTIONS` |
+| `Access-Control-Allow-Headers` | `content-type` |
+
+**Your API on the same domain.** Behind a reverse proxy, or in development with a Vite proxy, keep a path. The browser then uses `sendBeacon`:
+
+```ts
+// vite.config.ts
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  server: { proxy: { "/api": "http://localhost:3000" } },
+});
+```
+
+```ts
+configureLogger({ service: "web", clientLogs: { path: "/api/client-logs" } });
+```
+
+## Receive the lines
+
+Mount `createClientLogHandler` on your API. [Node.js servers](/logwharf/guides/node-servers/) shows Hono and plain Node.js, and describes the payload for a backend in another language.
+
+<Aside type="caution">
+Do not create a Loki stream in browser code. Its credentials would be in the bundle, readable by anyone.
+</Aside>

@@ -1,0 +1,92 @@
+---
+title: Logging well
+description: Conventions and helpers that keep logs searchable and safe.
+sidebar:
+  order: 5
+---
+
+## One call shape
+
+```ts
+logger.error({ msg: "payment failed", orderId, error: errorToLogContext(error) });
+```
+
+The first argument is an object with `msg` and fields. pino's other forms work too, such as `logger.error({ orderId }, "payment failed")`, but one shape everywhere keeps the code easy to read.
+
+## A fixed `msg`
+
+Put the variable parts in fields, not in the message:
+
+```ts
+logger.warn({ msg: "stock is low", productId, left }); // good: one msg for every product
+logger.warn({ msg: `stock of ${productId} is ${left}` }); // hard to search and to count
+```
+
+A fixed `msg` lets you count and filter: `{service="shop"} | json | msg="stock is low"`.
+
+## Errors
+
+Wrap errors with `errorToLogContext`:
+
+```ts
+import { errorToLogContext, logger } from "logwharf";
+
+try {
+  await fetchOrders();
+} catch (error) {
+  logger.error({ msg: "orders failed", error: errorToLogContext(error) });
+}
+```
+
+An `Error` under a key of your own is written as `{}`, because its fields are not enumerable. `errorToLogContext` copies them:
+
+| Field | From |
+|---|---|
+| `name`, `message`, `stack` | every `Error` |
+| `status`, `code`, `errors` | HTTP and validation errors that carry them |
+| `errno`, `syscall` | Node.js system errors such as `ECONNREFUSED` |
+| `cause` | the `cause` chain, up to 3 levels |
+
+A value that is not an `Error` becomes `{ name: "UnknownError", message }`, with the string as message when it is one.
+
+## Field helpers
+
+They build the same field names everywhere, so queries work across services.
+
+```ts
+import { getEventLogContext, getRequestLogContext, logger } from "logwharf";
+
+export async function GET(request: Request) {
+  const base = { ...getRequestLogContext(request), ...getEventLogContext("api", "orders_list") };
+  logger.info({ msg: "orders listed", ...base });
+  return Response.json([]);
+}
+```
+
+| Helper | Adds |
+|---|---|
+| `getRequestLogContext(request)` | `url`, `http.request.method`, `client.userAgent`, `client.device` of a received request |
+| `getClientRequestLogContext(url, method)` | `url` and `http.request.method` of a request you send; `url` may be relative |
+| `getUrlLogContext(url)` | `url.host`, `url.pathname`, `url.search`, `url.full` |
+| `getHttpLogContext({ request, response })` | `http.request` and `http.response`, method in capitals |
+| `getEventLogContext(category, action, outcome?)` | `event.category`, `event.action`, `event.outcome` |
+| `getApiClientErrorLogLevel(status)` | not a field: `"error"` for 5xx, `"warn"` for others |
+
+Full signatures are in [the reference](/logwharf/reference/logwharf/#field-helpers).
+
+## Child loggers
+
+```ts
+export async function handle(request: Request) {
+  const log = logger.child({ requestId: crypto.randomUUID() });
+  log.info({ msg: "started" });
+}
+```
+
+Make children inside functions. A child made at the top of a file, before `configureLogger` runs, keeps the defaults.
+
+## What never to log
+
+- Whole headers, cookies or request bodies. Log flags instead, such as `hasAuthHeader: true`.
+- Secrets inside free text, such as `msg: "token is " + token`. [Redaction](/logwharf/security/redaction/) finds keys, not text.
+- Personal data you do not need: emails, phone numbers, addresses.

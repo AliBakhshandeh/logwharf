@@ -1,0 +1,82 @@
+---
+title: Redaction
+description: Which secrets logwharf removes from log lines, how, and what it cannot find.
+sidebar:
+  order: 1
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+Before a line leaves the process or the browser, logwharf replaces secret values with `[REDACTED]`. It works on the **finished JSON line**, so the same rules cover fields, nested objects, arrays, child bindings and URLs.
+
+```ts
+logger.error({
+  msg: "login failed",
+  Authorization: "Bearer abc", // any letter case
+  user: { session: { refresh_token: "xyz" } }, // any depth
+  callback: "https://app.test/cb?code=123&page=2", // inside URLs
+});
+```
+
+```json
+{
+  "msg": "login failed",
+  "Authorization": "[REDACTED]",
+  "user": { "session": { "refresh_token": "[REDACTED]" } },
+  "callback": "https://app.test/cb?code=[REDACTED]&page=2"
+}
+```
+
+## Built-in keys
+
+A field whose **name** is one of these, in any letter case, has its whole value replaced, whatever the value is:
+
+| Kind | Keys |
+|---|---|
+| Headers | `cookie`, `set-cookie`, `authorization`, `proxy-authorization`, `x-access-token`, `x-api-key`, `x-userinfo` |
+| Tokens | `token`, `accessToken`, `access_token`, `refreshToken`, `refresh_token`, `idToken`, `id_token` |
+| Passwords and secrets | `password`, `otp`, `secret`, `clientSecret`, `client_secret` |
+| API keys | `apiKey`, `api_key` |
+
+Add your own with [`redactKeys`](/logwharf/configuration/options/#redactkeys).
+
+The match is on the whole key name: `token` matches `token` and `Token`, but not `tokenSymbol` or `csrfToken`. Add such keys yourself if they hold secrets.
+
+## URLs
+
+Inside any string value:
+
+- **URL parameters** named like a key above, or `code` (the OAuth authorization code), after `?`, `&` or `#`: `?access_token=abc` becomes `?access_token=[REDACTED]`. Other parameters stay.
+- **Credentials** in a URL: `redis://user:pass@host` becomes `redis://[REDACTED]@host`.
+
+`code` counts only in URLs. As a field it usually is an error code, such as `ECONNRESET`, and stays.
+
+## Where it runs
+
+| Runtime | When |
+|---|---|
+| Server | on each line, just before it is written to stdout and to every stream |
+| Browser | before the line is printed and before it is sent, so the network request holds no secret |
+| Edge | on each line, before `console.log` |
+
+The route then runs the server redaction again on what the browser sent.
+
+## Cost
+
+A line without any sensitive key name costs three regular expression scans. A line with one is parsed and written again once.
+
+## What it does not find
+
+<Aside type="caution">
+Redaction looks at key names and URL parameters. It does **not** find:
+
+- a secret inside free text: `msg: "token is " + token`,
+- a JSON string logged as one value: `body: JSON.stringify({ token })`,
+- a secret under a key name it does not know: `{ session: "abc" }`.
+</Aside>
+
+So never log raw headers, bodies or cookies. Log what you need to know instead:
+
+```ts
+logger.warn({ msg: "unauthorized", hasAuthHeader: Boolean(request.headers.get("authorization")) });
+```

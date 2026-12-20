@@ -1,0 +1,34 @@
+---
+title: The public route
+description: What protects the browser log route, which anyone can call.
+sidebar:
+  order: 2
+---
+
+The browser log route must accept requests from guests, so anyone can send anything to it. This page lists what the handler does about it.
+
+| Risk | What the handler does |
+|---|---|
+| A flood of requests | a [rate limit](/logwharf/configuration/client-limits/#rate-limit) per client: `429` above it |
+| A huge body | reads the body as a stream and stops at `maxBodyBytes`: `413` |
+| Huge or deep JSON | cuts strings, keys, arrays and depth with the [size limits](/logwharf/configuration/client-limits/#size-limits) |
+| Invalid input | `400` for anything but a JSON object; nothing is logged |
+| Pretending to be the server | drops the fields the server owns, see below |
+| Prototype pollution | drops `__proto__` keys at every level |
+| Forged client address | uses the last `x-forwarded-for` entry, which the client cannot set; see [Who is a client](/logwharf/configuration/client-limits/#who-is-a-client) |
+| Secrets in browser lines | redacted in the browser, and again on the server |
+
+## Fields a browser cannot set
+
+These top-level keys are dropped from a browser line. The server writes its own `level`, `msg`, `time`, `service` and `source`; the others are not written at all:
+
+`level`\* · `msg`\* · `time` · `service` · `source` · `env` · `name` · `pid` · `hostname` · `v`
+
+\* `level` and `msg` are read, checked and written by the server: `level` must be a known level name (otherwise `info`), and `msg` gets the prefix `[client] `.
+
+Every line written by the route has `source: "browser"`. A line without it came from your server.
+
+## What it does not protect against
+
+- **Wrong content.** A browser can send any message it wants. Treat browser lines as reports from users, not facts.
+- **A distributed flood.** The rate limit is per client and per server instance. Many addresses at once need a limit in front of your app, such as your CDN or ingress.

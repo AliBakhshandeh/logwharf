@@ -1,0 +1,80 @@
+---
+title: How it works
+description: What logwharf does on the server, in the browser and on edge runtimes.
+sidebar:
+  order: 3
+---
+
+import Diagram from "../../../components/Diagram.astro";
+
+<Diagram />
+
+## The shared logger
+
+`import { logger } from "logwharf"` gives you a stand-in that always forwards to the current pino instance. `configureLogger` (or `LogwharfProvider` in the browser) replaces that instance. So a file that imported `logger` before the configuration ran still uses the new configuration.
+
+The state lives on `globalThis` under `Symbol.for("logwharf.state")`. Bundlers sometimes load a package more than once (Next.js does, once per server layer), and all copies must see the same configuration. The [decision record](/logwharf/decisions/0002-shared-logger-on-globalthis/) explains why.
+
+<details>
+<summary>Two things to know</summary>
+
+- Until `configureLogger` runs, the logger uses the [defaults](/logwharf/configuration/options/): level `error`, service `app`.
+- `logger.child({ ... })` returns a normal pino child of the instance of that moment. A child made at the top of a file, before configuration, keeps the defaults. Make children inside functions.
+
+</details>
+
+## On the server
+
+Each call writes **one JSON line to stdout**, and to every extra stream you pass to `configureLogger`, such as [Loki](/logwharf/guides/grafana/).
+
+```json
+{"level":"warn","time":1797761098676,"service":"shop","msg":"ping from a route handler"}
+```
+
+- `level` is a name (`"warn"`), not pino's number.
+- `service` comes from the configuration. pino's `pid` and `hostname` are left out.
+- [Redaction](/logwharf/security/redaction/) runs on the finished line, just before it is written.
+
+## In the browser
+
+Each call at or above `level`:
+
+1. **Is redacted** the same way as on the server.
+2. **Is printed** to the console with the prefix `[client]`. `trace` and `debug` use `console.debug`, `info` uses `console.info`, and `warn`, `error` and `fatal` use `console.warn`. Errors do not use `console.error`, so they do not open the error overlay of a dev server.
+3. **Is sent** to `clientLogs.path`, with a `client` field added:
+
+   | Field | Value |
+   |---|---|
+   | `client.userAgent` | `navigator.userAgent` |
+   | `client.device` | `"mobile"` for phones and tablets, otherwise `"desktop"` |
+   | `client.online` | `navigator.onLine` |
+   | `client.visibility` | `document.visibilityState` |
+   | `client.connection` | `effectiveType`, `downlink`, `rtt` and `saveData`, where the browser offers them |
+
+### How a line is sent
+
+- **A route of your app** (`/api/client-logs`): with `navigator.sendBeacon`, which the browser keeps sending after the page closes. If the browser refuses the beacon, `fetch` with `keepalive: true` is used.
+- **A full URL** (`https://api.example.com/logs`): with `fetch`, `keepalive: true` and `credentials: "omit"`, because a beacon always sends cookies, which a plain CORS setup refuses.
+- **A line larger than `maxBodyBytes`** (8 KB by default) is cut down to `level`, `msg`, `error`, `err` and `client`, bounded by the [limits](/logwharf/configuration/client-limits/), with `truncated: true`. The server would refuse the full line, so it would otherwise be lost. A cut-down line with very long stacks can still be too large; then it is lost.
+- **A failed send** is ignored. The browser never shows an error, and the app never sees an exception.
+
+## On the server, again: the route
+
+`createClientLogHandler` receives the line, bounds it, and writes it with the server logger:
+
+```json
+{"level":"error","service":"shop","msg":"[client] payment failed","source":"browser","client":{"device":"mobile"}}
+```
+
+- `msg` gets the prefix `[client] `.
+- `source: "browser"` is added, so you can filter browser lines.
+- `service`, `time` and `source` come from the server. The other [reserved fields](/logwharf/security/public-route/#fields-a-browser-cannot-set) are dropped.
+- If the browser sent no `client.userAgent` or `client.device`, they are taken from the request.
+
+## On edge runtimes
+
+Edge runtimes, such as Next.js middleware or Cloudflare Workers, get pino's browser build. logwharf detects this (no `window`, no `pino.destination`) and writes the **same JSON line** with `console.log`, with the same redaction, and to the same extra streams.
+
+## Levels
+
+`trace`, `debug`, `info`, `warn`, `error`, `fatal`. Only calls at or above `level` are written, and in the browser only those are sent. The default is `error`, because `info` from every browser can be a lot of traffic.

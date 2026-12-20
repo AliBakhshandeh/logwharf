@@ -20,6 +20,8 @@ npm run check   # type-check, tests, build
 | `src/redact.ts` | removes secrets from a finished line |
 | `src/sanitize.ts` | bounds an untrusted browser line |
 | `src/fields.ts` | helpers that build `error`, `url`, `http` and `event` fields |
+| `src/global.ts` | the shared `logger` and `configureLogger` |
+| `src/react.ts` | `LogwharfProvider` |
 | `src/server/` | route handler and rate limiter |
 | `src/loki.ts` | batches lines and pushes them to Loki |
 | `examples/grafana/` | local Loki and Grafana with a dashboard |
@@ -31,6 +33,20 @@ npm run check   # type-check, tests, build
 - pino is the only runtime dependency. A new one needs a good reason in the issue.
 - A bug fix comes with a test that fails without it. A new feature comes with tests and a README change.
 - Never put real tokens, hosts or customer data in tests, issues or examples.
+
+## Documenting changes
+
+Every change follows the documentation contract in [AGENTS.md](AGENTS.md), for people and AI agents alike: user-facing changes go into [CHANGELOG.md](CHANGELOG.md) with Before/After code when users must adapt, docs are updated in place, and non-obvious decisions get a record in [docs/src/content/docs/decisions/](docs/src/content/docs/decisions/index.md). CI checks the changelog part.
+
+## Docs site
+
+The site at [alibakhshandeh.github.io/logwharf](https://alibakhshandeh.github.io/logwharf/) is built with [Starlight](https://starlight.astro.build) from `docs/`. Pages are Markdown or MDX files in `docs/src/content/docs/`; the folder decides the sidebar group. It is deployed when `main` changes.
+
+```sh
+cd docs
+npm install
+npm run dev     # http://localhost:4321/logwharf/
+```
 
 ## Tests
 

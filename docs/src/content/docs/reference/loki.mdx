@@ -1,0 +1,56 @@
+---
+title: logwharf/loki
+description: Reference of the Loki stream.
+sidebar:
+  order: 4
+---
+
+```ts
+import { createLokiStream } from "logwharf/loki";
+```
+
+Server only: it may hold credentials. See [Grafana and Loki](/logwharf/guides/grafana/) for a guide.
+
+## `createLokiStream`
+
+```ts
+function createLokiStream(options: LokiOptions): LokiStream;
+
+interface LokiStream {
+  write(line: string): void;
+  flush(): Promise<void>;
+}
+```
+
+Batches lines and pushes them to the Loki HTTP API (`POST /loki/api/v1/push`). Pass it to `configureLogger(config, { streams: [stream] })`. `write` never throws and never waits.
+
+### Options
+
+| Option | Type | Default | Meaning |
+|---|---|---|---|
+| `url` | `string` | required | Loki base URL, such as `http://loki:3100`; a trailing `/` is fine |
+| `labels` | `Record<string, string>` | required | fixed labels of every line, such as `{ service, env }`; `level` is added for you |
+| `auth` | `{ username, password }` | none | sent as HTTP Basic auth; for Grafana Cloud, the user id and an access policy token |
+| `tenantId` | `string` | none | sent as `X-Scope-OrgID` for a multi-tenant Loki |
+| `batchSize` | `number` | `500` | lines per request; a full batch is sent at once |
+| `intervalMs` | `number` | `2000` | longest time a line waits before it is sent |
+| `maxQueue` | `number` | `10000` | lines kept in memory while Loki is unreachable; above it the oldest are dropped |
+| `timeoutMs` | `number` | `10000` | timeout of one push |
+| `onError` | `(error: Error) => void` | `console.error` with `[loki]` | called when a push fails or lines are dropped; must not log through the same logger |
+
+### `flush()`
+
+Sends everything that waits, and resolves when the attempt is over. If Loki is down, the lines stay in the queue and `flush()` still resolves. Call it when the process stops:
+
+```ts
+process.once("SIGTERM", () => void loki.flush());
+```
+
+### Behavior
+
+- **Grouping:** one Loki stream per level in each push.
+- **Timestamps:** the line's `time` in milliseconds, followed by a 6-digit counter, as nanoseconds. Loki drops equal lines with an equal timestamp, so the counter keeps lines of the same millisecond apart.
+- **A line that is not JSON** is sent as it is, with level `unknown` and the current time.
+- **`429` and `5xx`**, or no answer: the batch goes back to the front of the queue. The next try waits `intervalMs × 2^failures`, at most 30 s.
+- **Other `4xx`:** the batch is dropped and `onError` is called with the status and the start of Loki's answer.
+- **The timer** never keeps the process alive.

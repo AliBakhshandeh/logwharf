@@ -7,7 +7,7 @@ function setup(clientLogs: LoggerConfigInput["clientLogs"] = {}, options?: Clien
   const lines: string[] = [];
   const config = defineLoggerConfig({ service: "shop", level: "trace", clientLogs });
   const logger = createLogger(config, { streams: [{ write: (line) => void lines.push(line) }] });
-  const handler = createClientLogHandler(logger, config, options);
+  const handler = createClientLogHandler({ logger, config, ...options });
   const post = async (body: BodyInit, headers: Record<string, string> = {}) =>
     (await handler(new Request("https://h.test/api/client-logs", { method: "POST", body, headers, duplex: "half" } as RequestInit))).status;
   return { post, lines, last: () => JSON.parse(lines.at(-1) ?? "null") };

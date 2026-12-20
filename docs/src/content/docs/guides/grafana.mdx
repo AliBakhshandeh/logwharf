@@ -1,0 +1,129 @@
+---
+title: Grafana and Loki
+description: Get your logs into Grafana, with a collector or by pushing straight to Loki.
+sidebar:
+  order: 4
+---
+
+import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
+
+Grafana shows logs that are stored in [Loki](https://grafana.com/docs/loki/latest/). There are two ways to get them there. **Pick one**: using both stores every line twice.
+
+| | Collector | Direct push |
+|---|---|---|
+| How | a collector such as [Grafana Alloy](https://grafana.com/docs/alloy/latest/) reads stdout | `createLokiStream` sends from the app |
+| Code in the app | none | a few lines in the server setup |
+| When the app crashes | nothing is lost: the lines are already on stdout | lines not pushed yet are only on stdout: the last 2 seconds, or more while Loki is failing |
+| Best for | Kubernetes, platforms that already collect logs | a VM, a PaaS without a collector, Grafana Cloud |
+
+## With a collector
+
+Nothing to do in the app: every server line is one JSON object on stdout. Point the collector at your containers or log files, and parse the line as JSON in Loki queries with `| json`.
+
+## Direct push
+
+Pass a Loki stream to `configureLogger`, on the server only:
+
+```ts
+import { configureLogger } from "logwharf";
+import { createLokiStream } from "logwharf/loki";
+
+const loki = createLokiStream({
+  url: process.env.LOKI_URL!,
+  labels: { service: "shop", env: "production" },
+});
+
+configureLogger({ service: "shop", level: "warn" }, { streams: [loki] });
+process.once("SIGTERM", () => void loki.flush());
+```
+
+In Next.js this goes in `instrumentation.ts`; see [Next.js](/logwharf/guides/nextjs/#send-logs-to-loki).
+
+<Tabs>
+<TabItem label="Self-hosted Loki">
+
+```ts
+createLokiStream({ url: "http://loki:3100", labels: { service: "shop" } });
+```
+
+With several tenants, add `tenantId`, which is sent as `X-Scope-OrgID`.
+
+</TabItem>
+<TabItem label="Grafana Cloud">
+
+In Grafana Cloud, open your stack, then **Loki → Details**. Use the URL shown there, the user (a number) as `username`, and an access policy token with the `logs:write` scope as `password`.
+
+```ts
+createLokiStream({
+  url: process.env.LOKI_URL!, // e.g. https://logs-prod-012.grafana.net
+  labels: { service: "shop", env: "production" },
+  auth: { username: process.env.LOKI_USERNAME!, password: process.env.LOKI_PASSWORD! },
+});
+```
+
+</TabItem>
+</Tabs>
+
+### What the stream does
+
+| | |
+|---|---|
+| Sending | every `intervalMs` (2 s), or at once when `batchSize` (500) lines wait |
+| Grouping | one Loki stream per level: your `labels` plus `level` |
+| Timestamps | the line's `time`, in nanoseconds; lines in the same millisecond get increasing digits so Loki keeps them all |
+| Loki down or `429`/`5xx` | the batch goes back to the queue and is retried; the wait doubles each time, up to 30 s |
+| Other `4xx` | the batch is dropped, so one bad batch cannot block the rest; `onError` says why |
+| Queue full | above `maxQueue` (10,000) lines the oldest are dropped; `onError` reports how many, once per push |
+| Process exit | the timer never keeps the process alive; call `flush()` on shutdown |
+
+Every option is in [the Loki reference](/logwharf/reference/loki/).
+
+### Labels
+
+Loki indexes labels, not lines. Keep labels **few and fixed**: `service`, `env`, maybe `region`. Ids, paths and user agents belong in the line, where `| json` can filter them. Many label values slow Loki down and can hit its limits.
+
+## Queries to start with
+
+```txt
+# errors of one service, as fields
+{service="shop", level="error"} | json
+
+# only lines from browsers
+{service="shop"} | json | source="browser"
+
+# browser errors on phones
+{service="shop", level=~"error|fatal"} | json | source="browser" | client_device="mobile"
+
+# lines per level over time
+sum by (level) (count_over_time({service="shop"}[5m]))
+```
+
+`| json` turns nested fields into names with `_`: `client.device` becomes `client_device`.
+
+## Try it on your machine
+
+The repository has a Loki, a Grafana and a dashboard with lines per level, browser errors and all lines:
+
+```sh
+git clone https://github.com/AliBakhshandeh/logwharf.git && cd logwharf && npm install
+docker compose -f examples/grafana/docker-compose.yml up -d
+node examples/grafana/demo.ts
+```
+
+Then open [localhost:3001/d/app-logs](http://localhost:3001/d/app-logs). Grafana opens without a login, so both ports listen only on your machine.
+
+## Troubleshooting
+
+`onError` gets the reason; by default it is printed with `console.error` and the prefix `[loki]`.
+
+| Message | Meaning |
+|---|---|
+| `push failed, will retry: fetch failed` | Loki cannot be reached: check `url` and the network |
+| `push failed with 401 ... dropped` | wrong `username` or `password`; those lines are lost |
+| `push failed with 400 ... dropped` | Loki refused the batch, often a label name with invalid characters |
+| `push failed with 429, will retry` | Loki's rate limit; the stream backs off |
+| `queue is full, dropped N log line(s)` | Loki was down long enough to fill `maxQueue` |
+
+<Aside type="caution">
+Do not log from `onError` through the same logger: a failing push would log a line that fails to push.
+</Aside>

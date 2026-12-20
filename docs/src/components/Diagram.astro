@@ -1,0 +1,23 @@
+---
+import { Image } from "astro:assets";
+import dark from "../assets/flow-dark.svg";
+import light from "../assets/flow-light.svg";
+
+const alt =
+  "A browser logger.error call is sent with sendBeacon to your route, which bounds and rate limits it. Your route and server code write through pino with redaction to stdout as JSON lines. Lines go to Loki, either pushed directly or through a collector, and Grafana reads them from Loki.";
+---
+
+<figure class="not-content diagram">
+  <Image src={light} alt={alt} class="dark:sl-hidden" />
+  <Image src={dark} alt={alt} class="light:sl-hidden" />
+</figure>
+
+<style>
+  .diagram {
+    margin-block: 1.5rem;
+  }
+  .diagram img {
+    width: 100%;
+    height: auto;
+  }
+</style>

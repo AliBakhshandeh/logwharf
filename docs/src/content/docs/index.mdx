@@ -1,0 +1,44 @@
+---
+title: logwharf
+description: One pino logger for the server and the browser. Browser errors land in your server log, secrets never leave, and everything can flow into Grafana.
+template: splash
+hero:
+  tagline: One pino logger for the server and the browser. Browser errors land in your server log, secrets never leave, and everything can flow into Grafana.
+  image:
+    file: ../../assets/logo.svg
+  actions:
+    - text: Get started
+      link: /logwharf/start/quick-start/
+      icon: right-arrow
+    - text: View on GitHub
+      link: https://github.com/AliBakhshandeh/logwharf
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid } from "@astrojs/starlight/components";
+
+```ts
+import { logger } from "logwharf";
+
+logger.error({ msg: "payment failed", orderId: 42, token: "eyJhbGci..." });
+// In the browser: printed to the console, sent to your server, token replaced with [REDACTED].
+```
+
+<CardGrid stagger>
+  <Card title="One API everywhere" icon="rocket">
+    `logger.error({ msg, ...fields })` is the same on the server, in the browser and on edge runtimes. Configure once,
+    import from the package.
+  </Card>
+  <Card title="Browser logs reach the server" icon="laptop">
+    Each browser line is sent with `sendBeacon`, so it survives the page closing, and lands in the same log as your
+    server lines.
+  </Card>
+  <Card title="Secrets never leave" icon="warning">
+    Tokens, cookies, passwords and API keys are redacted at any depth, in any letter case and inside URLs, before a line
+    leaves the browser or the process.
+  </Card>
+  <Card title="Grafana Loki built in" icon="seti:graphql">
+    Batched pushes, retries while Loki is down, a memory limit, and a ready-made dashboard to start from.
+  </Card>
+</CardGrid>

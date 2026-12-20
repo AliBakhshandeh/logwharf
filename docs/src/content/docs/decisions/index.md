@@ -1,0 +1,40 @@
+---
+title: Decisions
+description: Records of the decisions that are not obvious from the code.
+sidebar:
+  order: 0
+  label: Overview
+---
+
+Each file records one decision that is not obvious from the code: what was there before, what we chose, and what it costs. They are numbered and never rewritten. If a decision changes, a new record replaces the old one, and the old one gets `Status: replaced by NNNN`.
+
+| | Decision |
+|---|---|
+| [0001](/logwharf/decisions/0001-redact-the-finished-line/) | Redact the finished JSON line |
+| [0002](/logwharf/decisions/0002-shared-logger-on-globalthis/) | Keep the shared logger on `globalThis` |
+| [0003](/logwharf/decisions/0003-browser-logs-go-through-the-app/) | Browser logs go through a route of the app |
+
+## Template
+
+Add `docs/src/content/docs/decisions/NNNN-short-title.md` with the next number, and a row in the table above:
+
+```md
+---
+title: "NNNN. Title"
+sidebar:
+  order: NNNN
+---
+Status: accepted · YYYY-MM-DD
+
+## Before
+
+How things worked, and the problem.
+
+## Decision
+
+What we do now, and the options we did not take.
+
+## After
+
+What changes for users and contributors, and what it costs.
+```

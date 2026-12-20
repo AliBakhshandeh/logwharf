@@ -1,0 +1,87 @@
+---
+title: Node.js servers
+description: Receive browser logs with Hono, plain Node.js, or a backend in another language.
+sidebar:
+  order: 3
+---
+
+`createClientLogHandler` takes a standard `Request` and returns a standard `Response`, so it fits any framework that speaks them. Configure the logger when the process starts, then mount the handler.
+
+## Hono
+
+```ts
+import { Hono } from "hono";
+import { configureLogger } from "logwharf";
+import { createClientLogHandler } from "logwharf/server";
+
+configureLogger({ service: "api", level: "warn" });
+const handleClientLog = createClientLogHandler();
+
+const app = new Hono();
+app.post("/api/client-logs", (c) => handleClientLog(c.req.raw));
+```
+
+## Plain Node.js `http`
+
+Node's own server uses its own request type, so convert it to a `Request`. The body is passed as a stream: the handler stops reading as soon as it is too large.
+
+```ts
+import { createServer } from "node:http";
+import { configureLogger } from "logwharf";
+import { createClientLogHandler } from "logwharf/server";
+
+configureLogger({ service: "api", level: "warn" });
+const handleClientLog = createClientLogHandler();
+
+createServer(async (req, res) => {
+  if (req.method !== "POST" || req.url !== "/api/client-logs") return void res.writeHead(404).end();
+
+  const response = await handleClientLog(
+    new Request(`http://${req.headers.host}${req.url}`, {
+      method: "POST",
+      headers: req.headers as Record<string, string>,
+      body: req as unknown as ReadableStream,
+      duplex: "half",
+    } as RequestInit),
+  );
+  res.writeHead(response.status, { "content-type": "application/json" }).end(await response.text());
+}).listen(3000);
+```
+
+Express, Fastify and Koa work the same way: build a `Request` from their request, then send the `Response` status and body back.
+
+## Responses
+
+| Status | When | Logged? |
+|---|---|---|
+| `200` | the line was written | yes |
+| `400` | the body is empty, not JSON, or not a JSON object | no |
+| `413` | the body is larger than `maxBodyBytes` | no |
+| `429` | the client passed the rate limit | no |
+
+The body is always `{"ok": true}` or `{"ok": false}`.
+
+## A backend in another language
+
+The browser sends a `POST` with a JSON object. Accept it, apply the same limits, and write it to your log:
+
+```json
+{
+  "level": "error",
+  "msg": "payment failed",
+  "time": 1797761098884,
+  "orderId": 42,
+  "client": { "userAgent": "Mozilla/5.0 (...)", "device": "mobile", "online": true, "visibility": "visible" }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `level` | `trace`, `debug`, `info`, `warn`, `error` or `fatal` |
+| `msg` | the message; may be missing |
+| `time` | browser time in milliseconds; do not trust it |
+| `client` | browser details, see [How it works](/logwharf/start/how-it-works/#in-the-browser) |
+| `truncated` | `true` when the browser cut the line down to fit the size limit |
+| anything else | the fields of the log call, already redacted |
+
+Treat it as untrusted input: limit the size and the rate, and do not let it set your own fields such as `service`. [The public route](/logwharf/security/public-route/) lists what logwharf does.

@@ -9,7 +9,7 @@ Browser errors land in your server log, secrets never leave, and everything can 
 
 <a href="https://github.com/AliBakhshandeh/logwharf/actions/workflows/ci.yml"><img src="https://github.com/AliBakhshandeh/logwharf/actions/workflows/ci.yml/badge.svg" alt="CI"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a> <img src="https://img.shields.io/badge/node-%E2%89%A522-339933?logo=nodedotjs&logoColor=white" alt="Node 22 or newer"> <img src="https://img.shields.io/badge/types-included-3178c6?logo=typescript&logoColor=white" alt="Types included"> <img src="https://img.shields.io/badge/dependencies-pino%20only-success" alt="Only dependency: pino">
 
-[Quick start](#quick-start) · [How it works](#how-it-works) · [Recipes](#recipes) · [Grafana](#send-logs-to-grafana) · [Configuration](#configuration) · [Contributing](CONTRIBUTING.md)
+[**Documentation**](https://alibakhshandeh.github.io/logwharf/) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Recipes](#recipes) · [Grafana](#send-logs-to-grafana) · [Configuration](#configuration) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
@@ -55,31 +55,49 @@ logwharf is that route, done once:
 npm install logwharf
 ```
 
-**1. Create the logger once.** This file is shared with browser code, so it must not hold a secret.
+There is no logger file to write: you configure the package once, and `import { logger } from "logwharf"` works everywhere. The examples use Next.js; [Recipes](#recipes) covers other setups.
 
-```ts
-// lib/logger.ts
-import { createLogger, defineLoggerConfig } from "logwharf";
+**1. Configure the browser** at the root of the app:
 
-export const loggerConfig = defineLoggerConfig({ service: "shop", level: "warn" });
-export const logger = createLogger(loggerConfig);
+```tsx
+// app/layout.tsx
+import { LogwharfProvider } from "logwharf/react";
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html>
+      <body>
+        <LogwharfProvider config={{ service: "shop", level: "warn" }}>{children}</LogwharfProvider>
+      </body>
+    </html>
+  );
+}
 ```
 
-**2. Add the route that receives browser logs.** In Next.js it is one line:
+**2. Configure the server** once at startup. The browser config is not secret, but this one may be:
+
+```ts
+// instrumentation.ts
+import { configureLogger } from "logwharf";
+
+export function register() {
+  configureLogger({ service: "shop", level: "warn" });
+}
+```
+
+**3. Add the route that receives browser logs.** It picks up the server config by itself:
 
 ```ts
 // app/api/client-logs/route.ts
 import { createClientLogHandler } from "logwharf/server";
-import { logger, loggerConfig } from "@/lib/logger";
 
-export const POST = createClientLogHandler(logger, loggerConfig);
+export const POST = createClientLogHandler();
 ```
 
-**3. Log, on the server or in a component.**
+**4. Log, on the server or in a component.**
 
 ```ts
-import { errorToLogContext } from "logwharf";
-import { logger } from "@/lib/logger";
+import { errorToLogContext, logger } from "logwharf";
 
 try {
   await pay();
@@ -87,6 +105,8 @@ try {
   logger.error({ msg: "payment failed", orderId, error: errorToLogContext(error) });
 }
 ```
+
+Until `configureLogger` runs, the logger uses the [defaults](#configuration). A `logger.child()` keeps the config of the moment it was made, so make children inside functions, not at the top of a file.
 
 > [!TIP]
 > Keep `msg` a fixed text and put the variable parts in fields, so you can search for every line of one kind. Wrap errors with `errorToLogContext`: it keeps `code`, `status`, `errno` and the `cause` chain, and an `Error` under a key of your own would otherwise be written as `{}`.
@@ -117,21 +137,26 @@ Only levels at or above `level` are written, and in the browser only those are s
 <details>
 <summary><b>Next.js</b></summary>
 
-Use the quick start above. If the app has a `basePath`, pass it to the config so the browser posts to the right URL:
+Use the quick start above. If the app has a `basePath`, add it to the browser config so the browser posts to the right URL:
 
-```ts
-defineLoggerConfig({ service: "shop", basePath: "/shop" });
+```tsx
+<LogwharfProvider config={{ service: "shop", basePath: "/shop" }}>{children}</LogwharfProvider>
 ```
+
+`register()` in `instrumentation.ts` runs once per server runtime (Node.js and edge) before the first request.
 
 </details>
 
 <details>
 <summary><b>React with Vite, or any app without a server of its own</b></summary>
 
-The browser part works as it is. Point it to a backend that receives the logs:
+Configure the logger at the top of your entry file, or wrap the app in `LogwharfProvider`, and point it to a backend that receives the logs:
 
 ```ts
-defineLoggerConfig({ clientLogs: { path: "https://api.example.com/client-logs" } });
+// src/main.tsx
+import { configureLogger } from "logwharf";
+
+configureLogger({ service: "web", clientLogs: { path: "https://api.example.com/client-logs" } });
 ```
 
 A full URL is used as it is and is sent without cookies. That server must allow your site with CORS: the `POST` and `OPTIONS` methods and the `content-type` header. In development, a Vite proxy keeps it on one origin.
@@ -143,10 +168,11 @@ A full URL is used as it is and is sent without cookies. That server must allow 
 
 ```ts
 import { Hono } from "hono";
+import { configureLogger } from "logwharf";
 import { createClientLogHandler } from "logwharf/server";
-import { logger, loggerConfig } from "./lib/logger";
 
-const handleClientLog = createClientLogHandler(logger, loggerConfig);
+configureLogger({ service: "api", level: "warn" });
+const handleClientLog = createClientLogHandler();
 
 const app = new Hono();
 app.post("/api/client-logs", (c) => handleClientLog(c.req.raw));
@@ -159,10 +185,11 @@ app.post("/api/client-logs", (c) => handleClientLog(c.req.raw));
 
 ```ts
 import { createServer } from "node:http";
+import { configureLogger } from "logwharf";
 import { createClientLogHandler } from "logwharf/server";
-import { logger, loggerConfig } from "./lib/logger";
 
-const handleClientLog = createClientLogHandler(logger, loggerConfig);
+configureLogger({ service: "api", level: "warn" });
+const handleClientLog = createClientLogHandler();
 
 createServer(async (req, res) => {
   if (req.method !== "POST" || req.url !== "/api/client-logs") return void res.writeHead(404).end();
@@ -194,27 +221,25 @@ Grafana reads logs from [Loki](https://grafana.com/docs/loki/latest/). Pick one 
 
 **With a collector** (recommended on Kubernetes). If something already collects stdout, such as Grafana Alloy, you are done: every server line is one JSON object, and a crash loses nothing.
 
-**Direct push.** Without a collector, give the logger a Loki stream:
+**Direct push.** Without a collector, give the server config a Loki stream. `instrumentation.ts` runs only on the server, so the credentials never reach the browser:
 
 ```ts
-// lib/logger.ts
-import { createLogger, defineLoggerConfig } from "logwharf";
-import { createLokiStream } from "logwharf/loki";
+// instrumentation.ts
+import { configureLogger } from "logwharf";
 
-export const loggerConfig = defineLoggerConfig({ service: "shop", level: "warn" });
+export async function register() {
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
 
-// These variables must stay server-only: no NEXT_PUBLIC_ or VITE_ prefix.
-const url = typeof window === "undefined" ? process.env.LOKI_URL : undefined;
+  const { createLokiStream } = await import("logwharf/loki");
+  const loki = createLokiStream({
+    url: process.env.LOKI_URL!,
+    labels: { service: "shop", env: "production" },
+    auth: { username: process.env.LOKI_USERNAME!, password: process.env.LOKI_PASSWORD! },
+  });
 
-export const loki = url
-  ? createLokiStream({
-      url,
-      labels: { service: "shop", env: "production" },
-      auth: { username: process.env.LOKI_USERNAME ?? "", password: process.env.LOKI_PASSWORD ?? "" },
-    })
-  : undefined;
-
-export const logger = createLogger(loggerConfig, { streams: loki ? [loki] : [] });
+  configureLogger({ service: "shop", level: "warn" }, { streams: [loki] });
+  process.once("SIGTERM", () => void loki.flush());
+}
 ```
 
 Leave out `auth` for a Loki without a login. For Grafana Cloud, the username is the instance id and the password is an access policy token.
@@ -223,7 +248,7 @@ Leave out `auth` for a Loki without a login. For Grafana Cloud, the username is 
 |---|---|
 | Batching | every 2 seconds or every 500 lines |
 | Loki down | up to 10,000 lines wait in memory and are retried with backoff; above that the oldest are dropped and `onError` is called |
-| Shutdown | call `await loki?.flush()` in your shutdown hook, otherwise the last lines are only on stdout |
+| Shutdown | call `loki.flush()` when the process stops, otherwise the last lines are only on stdout |
 | Labels | `level` is added for you. Keep the rest few and fixed: ids and paths belong in the line |
 
 Queries to start with:
@@ -247,7 +272,7 @@ Then open <http://localhost:3001/d/app-logs>.
 
 ## Configuration
 
-`defineLoggerConfig` fills in the defaults. The package reads no environment variable.
+`configureLogger` and `LogwharfProvider` take these options; everything is optional. The package reads no environment variable.
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -264,7 +289,7 @@ Then open <http://localhost:3001/d/app-logs>.
 The rate limit uses the last `x-forwarded-for` entry, which your nearest proxy writes. Behind more than one proxy, such as a CDN in front of an ingress, that is the address of the other proxy, and all users would share one limit. Tell the handler who the client is:
 
 ```ts
-createClientLogHandler(logger, loggerConfig, {
+createClientLogHandler({
   getClientKey: (request) => request.headers.get("cf-connecting-ip") ?? "unknown",
 });
 ```
@@ -278,11 +303,29 @@ createClientLogHandler(logger, loggerConfig, {
 
 | Import | Exports |
 |---|---|
-| `logwharf` | `createLogger`, `defineLoggerConfig`, `errorToLogContext`, `getRequestLogContext`, `getClientRequestLogContext`, `getUrlLogContext`, `getHttpLogContext`, `getEventLogContext`, `getApiClientErrorLogLevel`, `detectLogDevice`, `getClientLogContext`, types |
+| `logwharf` | `logger`, `configureLogger`, `getLoggerConfig`, `errorToLogContext`, `getRequestLogContext`, `getClientRequestLogContext`, `getUrlLogContext`, `getHttpLogContext`, `getEventLogContext`, `getApiClientErrorLogLevel`, `detectLogDevice`, `getClientLogContext`, `createLogger`, `defineLoggerConfig`, types |
+| `logwharf/react` | `LogwharfProvider` |
 | `logwharf/server` | `createClientLogHandler`, `createRateLimiter` |
 | `logwharf/loki` | `createLokiStream` |
 
-Everything in `logwharf` is safe to import from browser code.
+Everything in `logwharf` is safe to import from browser code. `logwharf/react` needs React 18 or newer.
+
+### A logger of your own
+
+The shared `logger` covers most apps. For a separate logger, such as one per tenant, create it yourself and pass it to the route handler:
+
+```ts
+import { createLogger, defineLoggerConfig } from "logwharf";
+import { createClientLogHandler } from "logwharf/server";
+
+const config = defineLoggerConfig({ service: "billing" });
+const billingLogger = createLogger(config);
+const handleBillingLogs = createClientLogHandler({ logger: billingLogger, config });
+```
+
+## Documentation
+
+Every option, limit and default, guides for each framework, and the reasons behind the design: **[alibakhshandeh.github.io/logwharf](https://alibakhshandeh.github.io/logwharf/)**.
 
 ## Contributing
 

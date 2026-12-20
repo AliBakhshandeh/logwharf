@@ -1,0 +1,91 @@
+---
+title: Options
+description: Every option of configureLogger and LogwharfProvider, with its default.
+sidebar:
+  order: 1
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+`configureLogger`, `LogwharfProvider` and `defineLoggerConfig` take the same object. Every option is optional; nested objects are merged key by key with the defaults.
+
+```ts
+configureLogger({
+  service: "shop",
+  level: "warn",
+  basePath: "",
+  redactKeys: ["nationalId"],
+  clientLogs: {
+    path: "/api/client-logs",
+    limits: { maxBodyBytes: 8192 },
+    rateLimit: { limit: 60, windowMs: 60_000 },
+  },
+});
+```
+
+<Aside>
+The package reads no environment variable. Read them yourself and pass the values in. The browser config ends up in the browser bundle, so it must never hold a secret.
+</Aside>
+
+| Option | Type | Default |
+|---|---|---|
+| [`service`](#service) | `string` | `"app"` |
+| [`level`](#level) | `"trace" \| "debug" \| "info" \| "warn" \| "error" \| "fatal"` | `"error"` |
+| [`basePath`](#basepath) | `string` | `""` |
+| [`redactKeys`](#redactkeys) | `string[]` | `[]` |
+| [`clientLogs.path`](#clientlogspath) | `string` | `"/api/client-logs"` |
+| [`clientLogs.limits`](/logwharf/configuration/client-limits/#size-limits) | object | see [Browser log limits](/logwharf/configuration/client-limits/) |
+| [`clientLogs.rateLimit`](/logwharf/configuration/client-limits/#rate-limit) | `{ limit, windowMs }` | `{ limit: 60, windowMs: 60000 }` |
+
+## `service`
+
+The `service` field of every server line, and of browser lines once the route writes them. Use the same name in the browser and on the server, so one Loki query finds both. If you push to Loki, use it as the `service` label too.
+
+## `level`
+
+The lowest level that is written. In the browser it is also the lowest level that is **sent**, so it decides the traffic to your route.
+
+| Level | pino value | Typical use |
+|---|---|---|
+| `trace` | 10 | very detailed debugging |
+| `debug` | 20 | debugging |
+| `info` | 30 | normal events: an order was created |
+| `warn` | 40 | something odd that was handled: a retry, a failed API call the user can repeat |
+| `error` | 50 | something failed for the user |
+| `fatal` | 60 | the app or process cannot go on |
+
+The default, `error`, keeps browser traffic low. Many apps use `warn` in the browser and `info` on the server.
+
+You can change the level of the running logger with `logger.level = "debug"`.
+
+## `basePath`
+
+A path prefix of the app, such as the Next.js `basePath`. The browser sends to `basePath + clientLogs.path`. A trailing slash is removed. It is ignored when `clientLogs.path` is a full URL.
+
+## `redactKeys`
+
+Extra keys to redact, on top of the [built-in list](/logwharf/security/redaction/#built-in-keys). They match in any letter case, at any depth, and as URL parameters.
+
+```ts
+configureLogger({ redactKeys: ["nationalId", "iban"] });
+```
+
+## `clientLogs.path`
+
+Where the browser sends its lines:
+
+- **A path**, such as `/api/client-logs`: a route of this app. `basePath` is added in front. Sent with `sendBeacon`.
+- **A full URL**, such as `https://api.example.com/logs`: used as it is. Sent with `fetch`, without cookies; that server must allow your site with CORS.
+
+On the server, `clientLogs` also gives the route its limits. Set the same values on both sides.
+
+## `defineLoggerConfig`
+
+`defineLoggerConfig(input)` returns the full configuration with the defaults filled in, without configuring anything. Use it with [`createLogger`](/logwharf/reference/logwharf/#createlogger), or to read a default:
+
+```ts
+import { DEFAULT_LOGGER_CONFIG, defineLoggerConfig } from "logwharf";
+
+defineLoggerConfig({ level: "warn" }).clientLogs.limits.maxBodyBytes; // 8192
+DEFAULT_LOGGER_CONFIG.level; // "error"
+```

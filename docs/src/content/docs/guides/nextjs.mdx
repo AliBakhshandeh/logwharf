@@ -1,0 +1,122 @@
+---
+title: Next.js
+description: Set up logwharf in a Next.js app with the App Router.
+sidebar:
+  order: 1
+---
+
+import { FileTree, Aside } from "@astrojs/starlight/components";
+
+Three files, and no logger file of your own:
+
+<FileTree>
+- app/
+  - layout.tsx configures the browser
+  - api/
+    - client-logs/
+      - route.ts receives browser logs
+- instrumentation.ts configures the server
+</FileTree>
+
+## 1. The browser: `LogwharfProvider`
+
+```tsx
+// app/layout.tsx
+import { LogwharfProvider } from "logwharf/react";
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html>
+      <body>
+        <LogwharfProvider config={{ service: "shop", level: "warn" }}>{children}</LogwharfProvider>
+      </body>
+    </html>
+  );
+}
+```
+
+`layout.tsx` stays a server component: the provider is a client component on its own. It configures the logger before any child renders, so a child can log during its first render.
+
+<Aside>
+The provider does nothing during server rendering, and it reads `config` once. Changing the prop later has no effect.
+</Aside>
+
+## 2. The server: `instrumentation.ts`
+
+Next.js calls `register()` once per server runtime, before the first request.
+
+```ts
+// instrumentation.ts
+import { configureLogger } from "logwharf";
+
+export function register() {
+  configureLogger({ service: "shop", level: "warn" });
+}
+```
+
+This file runs only on the server, so it is the place for anything secret, such as [Loki credentials](#send-logs-to-loki). The browser config and the server config can differ: a lower `level` on the server is common.
+
+## 3. The route: `createClientLogHandler`
+
+```ts
+// app/api/client-logs/route.ts
+import { createClientLogHandler } from "logwharf/server";
+
+export const POST = createClientLogHandler();
+```
+
+With no options it uses the shared logger and reads the configuration at the first request. See [the handler reference](/logwharf/reference/server/) for its options.
+
+## Log from anywhere
+
+```ts
+import { logger } from "logwharf";
+
+// A server component, a route handler, a server action, a client component:
+logger.warn({ msg: "stock is low", productId });
+```
+
+## `basePath`
+
+If the app sets `basePath` in `next.config`, add it to the **browser** config, so the browser posts to the right URL:
+
+```tsx
+<LogwharfProvider config={{ service: "shop", basePath: "/shop" }}>{children}</LogwharfProvider>
+```
+
+The browser then sends to `/shop/api/client-logs`.
+
+## Send logs to Loki
+
+Add the Loki stream in `instrumentation.ts`. Load it only in the Node.js runtime:
+
+```ts
+// instrumentation.ts
+import { configureLogger } from "logwharf";
+
+export async function register() {
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+
+  const { createLokiStream } = await import("logwharf/loki");
+  const loki = createLokiStream({
+    url: process.env.LOKI_URL!,
+    labels: { service: "shop", env: "production" },
+    auth: { username: process.env.LOKI_USERNAME!, password: process.env.LOKI_PASSWORD! },
+  });
+
+  configureLogger({ service: "shop", level: "warn" }, { streams: [loki] });
+  process.once("SIGTERM", () => void loki.flush());
+}
+```
+
+<Aside type="caution">
+Never prefix these variables with `NEXT_PUBLIC_`: Next.js would copy them into the browser bundle.
+</Aside>
+
+The edge runtime returns early in this example, so it keeps the [defaults](/logwharf/configuration/options/). To configure it too, call `configureLogger` without the Loki stream before the `return`.
+
+See [Grafana](/logwharf/guides/grafana/) for the rest.
+
+## Middleware and the edge runtime
+
+Middleware runs on the edge runtime. `logger` works there and writes the same JSON lines with `console.log`. Configure it with `configureLogger` in `register()`, which also runs in the edge runtime.

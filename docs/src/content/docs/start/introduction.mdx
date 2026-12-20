@@ -1,0 +1,40 @@
+---
+title: Introduction
+description: What logwharf is, the problem it solves, and what you get.
+sidebar:
+  order: 1
+---
+
+import { LinkCard } from "@astrojs/starlight/components";
+
+logwharf is a thin layer over [pino](https://getpino.io), the fast JSON logger for Node.js. It gives you **one logger that works the same on the server, in the browser and on edge runtimes**, and it takes care of the parts that are easy to get wrong.
+
+## The problem
+
+An error in the browser is the one you never see. It happens on the user's phone, and your log only has the server side. The usual fixes are a paid error tracker, or a log route you write yourself. That route then has to:
+
+- survive the page closing before the request is sent,
+- refuse floods and huge bodies, because anyone can call it,
+- stop a browser from pretending to be another service,
+- keep tokens and cookies out of the log.
+
+logwharf is that route and that logger, done once and tested.
+
+## What you get
+
+| | |
+|---|---|
+| **One API** | `logger.error({ msg, ...fields })` on the server, in the browser and on edge runtimes. Configure once, then `import { logger } from "logwharf"` anywhere. |
+| **Browser logs on the server** | Lines at or above your level are sent with `sendBeacon`, falling back to `fetch` with `keepalive`. |
+| **Redaction** | Secrets are replaced with `[REDACTED]` at any depth, in any letter case, in child bindings and inside URLs. |
+| **A safe public route** | Body size, field count, depth and request rate are limited. Fields the server owns cannot be set by a browser. |
+| **Grafana Loki** | A stream that batches, retries and stays within a memory limit, plus a local Loki and Grafana setup with a dashboard. |
+| **Small** | pino is the only runtime dependency. React is optional. |
+| **Never throws** | Circular objects, `BigInt`, a full beacon queue, an offline browser: logging never breaks the app. |
+
+## What it is not
+
+- **Not an error tracker.** There are no source maps, sessions or alert rules. Pair it with Grafana alerts if you need them.
+- **Not a pino replacement.** It returns a normal pino `Logger`, so pino's own options and docs still apply.
+
+<LinkCard title="Quick start" description="Set up the logger in a few minutes." href="/logwharf/start/quick-start/" />

@@ -1,12 +1,17 @@
 import { detectLogDevice } from "../browser.ts";
 import type { Logger } from "../logger.ts";
+import { getLoggerConfig, logger as sharedLogger } from "../global.ts";
 import { sanitizeClientLog } from "../sanitize.ts";
-import type { LoggerConfig, LogLevel } from "../types.ts";
-import { createRateLimiter } from "./rate-limit.ts";
+import type { ClientLogLimits, LoggerConfig, LogLevel } from "../types.ts";
+import { createRateLimiter, type RateLimiter } from "./rate-limit.ts";
 
 const LEVELS: readonly LogLevel[] = ["trace", "debug", "info", "warn", "error", "fatal"];
 
 export interface ClientLogHandlerOptions {
+  /** Default: the shared `logger`. */
+  logger?: Pick<Logger, LogLevel>;
+  /** Default: the configuration of the shared `logger`, read at the first request. */
+  config?: LoggerConfig;
   /** Identifies the sender for the rate limit. Default: the last `x-forwarded-for` entry, then `x-real-ip`. */
   getClientKey?: (request: Request) => string;
 }
@@ -33,15 +38,20 @@ async function readText(request: Request, maxBytes: number): Promise<string | nu
 const reply = (status: number) => Response.json({ ok: status === 200 }, { status });
 
 /** Route handler that writes browser logs to the server log. It is open to guests, so its input is bounded. */
-export function createClientLogHandler(
-  logger: Pick<Logger, LogLevel>,
-  config: LoggerConfig,
-  { getClientKey = defaultClientKey }: ClientLogHandlerOptions = {},
-): (request: Request) => Promise<Response> {
-  const { limits, rateLimit } = config.clientLogs;
-  const limiter = createRateLimiter(rateLimit);
+export function createClientLogHandler({
+  logger = sharedLogger,
+  config,
+  getClientKey = defaultClientKey,
+}: ClientLogHandlerOptions = {}): (request: Request) => Promise<Response> {
+  // Read at the first request: the route module may load before the app calls configureLogger.
+  let settings: { limits: ClientLogLimits; limiter: RateLimiter } | undefined;
 
   return async (request) => {
+    if (!settings) {
+      const { limits, rateLimit } = (config ?? getLoggerConfig()).clientLogs;
+      settings = { limits, limiter: createRateLimiter(rateLimit) };
+    }
+    const { limits, limiter } = settings;
     if (!limiter.allow(getClientKey(request))) return reply(429);
 
     try {

@@ -1,0 +1,58 @@
+---
+title: logwharf/server
+description: Reference of the browser log route handler and the rate limiter.
+sidebar:
+  order: 3
+---
+
+```ts
+import { createClientLogHandler, createRateLimiter } from "logwharf/server";
+```
+
+## `createClientLogHandler`
+
+```ts
+function createClientLogHandler(options?: ClientLogHandlerOptions): (request: Request) => Promise<Response>;
+
+interface ClientLogHandlerOptions {
+  logger?: Pick<Logger, LogLevel>;
+  config?: LoggerConfig;
+  getClientKey?: (request: Request) => string;
+}
+```
+
+Returns a route handler that writes browser lines to the server log.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `logger` | the shared `logger` | where accepted lines are written |
+| `config` | the shared config, read at the first request | gives `clientLogs.limits` and `clientLogs.rateLimit` |
+| `getClientKey` | last `x-forwarded-for` entry, then `x-real-ip`, then `"unknown"` | identifies the client for the rate limit; see [Who is a client](/logwharf/configuration/client-limits/#who-is-a-client) |
+
+For each request it:
+
+1. counts the request against the rate limit, and answers `429` above it,
+2. reads the body as a stream, and answers `413` as soon as it passes `maxBodyBytes`,
+3. parses it, and answers `400` unless it is a JSON object,
+4. bounds it with the [size limits](/logwharf/configuration/client-limits/#size-limits) and drops the [reserved fields](/logwharf/security/public-route/#fields-a-browser-cannot-set),
+5. writes it at its `level` (`info` when the level is unknown), with `msg` prefixed by `[client] `, `source: "browser"`, and `client.userAgent` and `client.device` taken from the request when missing,
+6. answers `200` with `{"ok": true}`.
+
+Lines it refuses are not logged.
+
+## `createRateLimiter`
+
+```ts
+function createRateLimiter(options: {
+  limit: number;
+  windowMs: number;
+  maxKeys?: number; // default 10000
+  now?: () => number; // default Date.now
+}): RateLimiter;
+
+interface RateLimiter {
+  allow(key: string): boolean;
+}
+```
+
+The fixed-window limiter the handler uses, exported for your own routes. `allow` counts the call and returns `false` once `key` passed `limit` calls in the current window. Counts are kept in memory, per process. `now` lets tests control time.

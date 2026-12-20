@@ -1,0 +1,209 @@
+---
+title: logwharf
+description: Reference of the main entry point.
+sidebar:
+  order: 1
+---
+
+```ts
+import { logger, configureLogger } from "logwharf";
+```
+
+Everything here is safe to import from browser code.
+
+## `logger`
+
+```ts
+const logger: Logger;
+```
+
+The shared logger, a pino [`Logger`](https://getpino.io/#/docs/api?id=logger). It follows the last `configureLogger` call, in every copy of the package that a bundler loads. Every pino method works: `logger.info()`, `logger.child()`, `logger.isLevelEnabled()`, `logger.level = "debug"`.
+
+## `configureLogger`
+
+```ts
+function configureLogger(input?: LoggerConfigInput, options?: CreateLoggerOptions): LoggerConfig;
+```
+
+Sets the configuration of the shared `logger` and returns it with the defaults filled in. Call it once per runtime, before the first log. A later call replaces the configuration, and `logger` uses it at once.
+
+| Parameter | Meaning |
+|---|---|
+| `input` | the [options](/logwharf/configuration/options/) |
+| `options.streams` | server only: more places every line goes to, next to stdout, such as a [Loki stream](/logwharf/reference/loki/) |
+
+## `getLoggerConfig`
+
+```ts
+function getLoggerConfig(): LoggerConfig;
+```
+
+The configuration of the shared logger: the defaults until `configureLogger` runs.
+
+## `createLogger`
+
+```ts
+function createLogger(config: LoggerConfig, options?: CreateLoggerOptions): Logger;
+```
+
+Creates a logger of your own, apart from the shared one. Use it for a second logger, such as one per tenant. Pass it a full config from `defineLoggerConfig`:
+
+```ts
+import { createLogger, defineLoggerConfig } from "logwharf";
+import { createClientLogHandler } from "logwharf/server";
+
+const config = defineLoggerConfig({ service: "billing" });
+const billingLogger = createLogger(config);
+const handleBillingLogs = createClientLogHandler({ logger: billingLogger, config });
+```
+
+## `defineLoggerConfig`
+
+```ts
+function defineLoggerConfig(input?: LoggerConfigInput): LoggerConfig;
+```
+
+Returns the full configuration with the defaults filled in. Nested objects merge key by key; a trailing `/` of `basePath` is removed.
+
+## `DEFAULT_LOGGER_CONFIG`
+
+```ts
+const DEFAULT_LOGGER_CONFIG: LoggerConfig;
+```
+
+The defaults. See [Options](/logwharf/configuration/options/) and [Browser log limits](/logwharf/configuration/client-limits/).
+
+## Field helpers
+
+See [Logging well](/logwharf/guides/logging-well/#field-helpers) for how to use them.
+
+### `errorToLogContext`
+
+```ts
+function errorToLogContext(error: unknown): ErrorLogContext;
+```
+
+Plain fields of an error: `name`, `message`, `stack`, `status`, `code`, `errno`, `syscall`, `errors`, and `cause` up to 3 levels deep. A value that is not an `Error` becomes `{ name: "UnknownError", message }`.
+
+### `getRequestLogContext`
+
+```ts
+function getRequestLogContext(request: Request): {
+  url: UrlLogContext;
+  http: { request: HttpRequestLogContext };
+  client: { userAgent?: string; device: LogDeviceType };
+};
+```
+
+For a request the server received.
+
+### `getClientRequestLogContext`
+
+```ts
+function getClientRequestLogContext(url: string | URL, method: string): {
+  url: UrlLogContext;
+  http: { request: HttpRequestLogContext; response?: HttpResponseLogContext };
+};
+```
+
+For a request this code is about to send. A relative `url` is not parsed: the whole string, query included, becomes `url.pathname`.
+
+### `getUrlLogContext`
+
+```ts
+function getUrlLogContext(url: URL | { host?: string; pathname: string; search?: string }): { url: UrlLogContext };
+```
+
+`full` is set only for a `URL`. Empty `host` and `search` are left out.
+
+### `getHttpLogContext`
+
+```ts
+function getHttpLogContext(params: { request: HttpRequestLogContext; response?: HttpResponseLogContext }): {
+  http: { request: HttpRequestLogContext; response?: HttpResponseLogContext };
+};
+```
+
+The method is written in capitals.
+
+### `getEventLogContext`
+
+```ts
+function getEventLogContext(category: string, action: string, outcome?: "success" | "failure"): { event: EventLogContext };
+```
+
+### `getApiClientErrorLogLevel`
+
+```ts
+function getApiClientErrorLogLevel(status: number): LogLevel;
+```
+
+`"error"` for a status of 500 or more, `"warn"` otherwise.
+
+### `detectLogDevice`
+
+```ts
+function detectLogDevice(userAgent: string | null | undefined): "mobile" | "desktop";
+```
+
+`"mobile"` for phones and tablets, by the user agent. An iPad that asks for desktop sites reports itself as a Mac, so it reads as `"desktop"`.
+
+### `getClientLogContext`
+
+```ts
+function getClientLogContext(): { client?: ClientLogContext };
+```
+
+The `client` field the browser adds to every line it sends. Empty on the server.
+
+## Types
+
+```ts
+type LogLevel = "trace" | "debug" | "info" | "warn" | "error" | "fatal";
+
+type LoggerConfig = {
+  service: string;
+  level: LogLevel;
+  basePath: string;
+  redactKeys: string[];
+  clientLogs: {
+    path: string;
+    limits: ClientLogLimits;
+    rateLimit: { limit: number; windowMs: number };
+  };
+};
+
+type LoggerConfigInput = /* LoggerConfig with every key optional, nested ones too */;
+
+type ClientLogLimits = {
+  maxBodyBytes: number;
+  maxStringLength: number;
+  maxStackLength: number;
+  maxMsgLength: number;
+  maxKeys: number;
+  maxArrayItems: number;
+  maxDepth: number;
+};
+
+interface CreateLoggerOptions {
+  streams?: LogStream[];
+}
+
+interface LogStream {
+  write(line: string): void;
+}
+
+type ErrorLogContext = {
+  name: string;
+  message: string;
+  stack?: string;
+  status?: number;
+  code?: string;
+  errno?: string | number;
+  syscall?: string;
+  errors?: Record<string, string[]>;
+  cause?: ErrorLogContext;
+};
+```
+
+`UrlLogContext`, `HttpRequestLogContext`, `HttpResponseLogContext`, `EventLogContext`, `ClientLogContext`, `LogConnectionInfo` and `LogDeviceType` are exported too; your editor shows their fields.

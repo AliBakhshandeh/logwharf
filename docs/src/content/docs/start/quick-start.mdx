@@ -1,0 +1,133 @@
+---
+title: Quick start
+description: Install logwharf and log from the server and the browser in a few minutes.
+sidebar:
+  order: 2
+---
+
+import { Steps, Tabs, TabItem, Aside } from "@astrojs/starlight/components";
+
+## Install
+
+```sh
+npm install logwharf
+```
+
+logwharf needs **Node.js 22 or newer**. It is an ES module; CommonJS code can `require` it from Node.js 22.12. The React provider needs React 18 or newer.
+
+## Set it up
+
+You never write a logger file. You configure the package once in each runtime, and then import `logger` from it.
+
+<Tabs syncKey="framework">
+<TabItem label="Next.js">
+
+<Steps>
+
+1. **Configure the browser** at the root of the app.
+
+   ```tsx
+   // app/layout.tsx
+   import { LogwharfProvider } from "logwharf/react";
+
+   export default function RootLayout({ children }: { children: React.ReactNode }) {
+     return (
+       <html>
+         <body>
+           <LogwharfProvider config={{ service: "shop", level: "warn" }}>{children}</LogwharfProvider>
+         </body>
+       </html>
+     );
+   }
+   ```
+
+2. **Configure the server** once at startup.
+
+   ```ts
+   // instrumentation.ts
+   import { configureLogger } from "logwharf";
+
+   export function register() {
+     configureLogger({ service: "shop", level: "warn" });
+   }
+   ```
+
+3. **Add the route** that receives browser logs.
+
+   ```ts
+   // app/api/client-logs/route.ts
+   import { createClientLogHandler } from "logwharf/server";
+
+   export const POST = createClientLogHandler();
+   ```
+
+</Steps>
+
+</TabItem>
+<TabItem label="React + Vite">
+
+<Steps>
+
+1. **Configure the browser** at the top of the entry file, before anything logs.
+
+   ```ts
+   // src/main.tsx
+   import { configureLogger } from "logwharf";
+
+   configureLogger({ service: "web", level: "warn", clientLogs: { path: "https://api.example.com/client-logs" } });
+   ```
+
+2. **Receive the logs on your backend.** See [Node.js servers](/logwharf/guides/node-servers/) for Hono and plain Node.js, or [the payload format](/logwharf/guides/node-servers/#a-backend-in-another-language) for any other language.
+
+</Steps>
+
+</TabItem>
+<TabItem label="Node.js server">
+
+<Steps>
+
+1. **Configure the logger** when the process starts.
+
+   ```ts
+   // server.ts
+   import { configureLogger } from "logwharf";
+
+   configureLogger({ service: "api", level: "info" });
+   ```
+
+2. **Log** from anywhere in the server. There is no browser part to set up.
+
+</Steps>
+
+</TabItem>
+</Tabs>
+
+## Log
+
+The same call works in a route handler, a server component and a client component:
+
+```ts
+import { errorToLogContext, logger } from "logwharf";
+
+try {
+  await pay();
+} catch (error) {
+  logger.error({ msg: "payment failed", orderId, error: errorToLogContext(error) });
+}
+```
+
+On the server, this writes one JSON line to stdout. In the browser, it prints the line to the console and sends it to your route, which writes it to the server log:
+
+```json
+{"level":"error","time":1797761098890,"service":"shop","orderId":42,"error":{"name":"Error","message":"card declined"},"msg":"[client] payment failed","source":"browser","client":{"userAgent":"Mozilla/5.0 (...)","device":"mobile","online":true,"visibility":"visible"}}
+```
+
+<Aside type="tip">
+Keep `msg` a fixed text and put the variable parts in fields, so you can find every line of one kind. More in [Logging well](/logwharf/guides/logging-well/).
+</Aside>
+
+## Next steps
+
+- [How it works](/logwharf/start/how-it-works/): what happens on each runtime.
+- [Send logs to Grafana](/logwharf/guides/grafana/).
+- [All options](/logwharf/configuration/options/).
