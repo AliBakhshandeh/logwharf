@@ -7,7 +7,7 @@ sidebar:
 
 import { LinkCard } from "@astrojs/starlight/components";
 
-logwharf is a thin layer over [pino](https://getpino.io), the fast JSON logger for Node.js. It gives you **one logger that works the same on the server, in the browser and on edge runtimes**, and it takes care of the parts that are easy to get wrong.
+logwharf gives you **one logger that works the same on the server, in the browser and on edge runtimes**, and it takes care of the parts that are easy to get wrong.
 
 ## The problem
 
@@ -29,12 +29,12 @@ logwharf is that route and that logger, done once and tested.
 | **Redaction** | Secrets are replaced with `[REDACTED]` at any depth, in any letter case, in child bindings and inside URLs. |
 | **A safe public route** | Body size, field count, depth and request rate are limited. Fields the server owns cannot be set by a browser. |
 | **Grafana Loki** | A stream that batches, retries and stays within a memory limit, plus a local Loki and Grafana setup with a dashboard. |
-| **Small** | pino is the only runtime dependency. React is optional. |
+| **Small** | One runtime dependency. React is optional. |
 | **Never throws** | Circular objects, `BigInt`, a full beacon queue, an offline browser: logging never breaks the app. |
 
 ## What it is not
 
 - **Not an error tracker.** There are no source maps, sessions or alert rules. Pair it with Grafana alerts if you need them.
-- **Not a pino replacement.** It returns a normal pino `Logger`, so pino's own options and docs still apply.
+- **Not a new logging API.** `logger` is a standard [pino](https://getpino.io) `Logger`, so its methods and docs apply.
 
 <LinkCard title="Quick start" description="Set up the logger in a few minutes." href="/logwharf/start/quick-start/" />

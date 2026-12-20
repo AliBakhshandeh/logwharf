@@ -10,7 +10,8 @@ const STATE = Symbol.for("logwharf.state");
 
 function state(): State {
   const holder = globalThis as typeof globalThis & { [STATE]?: State };
-  return (holder[STATE] ??= { config: defineLoggerConfig(), options: {} });
+  holder[STATE] ??= { config: defineLoggerConfig(), options: {} };
+  return holder[STATE];
 }
 
 /**
@@ -33,7 +34,8 @@ export function getLoggerConfig(): LoggerConfig {
 
 function getInstance(): Logger {
   const current = state();
-  return (current.instance ??= createLogger(current.config, current.options));
+  current.instance ??= createLogger(current.config, current.options);
+  return current.instance;
 }
 
 /**

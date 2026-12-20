@@ -1,7 +1,7 @@
 {
   "name": "logwharf",
   "version": "0.1.0",
-  "description": "One pino logger for server and browser: browser logs reach the server log, secrets are redacted, and everything can go to Grafana Loki.",
+  "description": "One logger for server and browser: browser logs reach the server log, secrets are redacted, and everything can go to Grafana Loki.",
   "keywords": [
     "logger",
     "pino",
@@ -48,13 +48,15 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "type-check": "tsc --noEmit",
     "test": "node --test \"test/*.test.ts\"",
-    "check": "npm run type-check && npm test && npm run build",
-    "prepack": "npm run build"
+    "check": "npm run lint && npm run type-check && npm test && npm run build",
+    "prepack": "npm run build",
+    "lint": "biome lint --error-on-warnings"
   },
   "dependencies": {
     "pino": "^10.4.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.11",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

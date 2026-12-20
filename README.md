@@ -4,10 +4,10 @@
 
 # logwharf
 
-**One [pino](https://getpino.io) logger for the server and the browser.**<br>
+**One logger for the server and the browser.**<br>
 Browser errors land in your server log, secrets never leave, and everything can flow into Grafana.
 
-<a href="https://github.com/AliBakhshandeh/logwharf/actions/workflows/ci.yml"><img src="https://github.com/AliBakhshandeh/logwharf/actions/workflows/ci.yml/badge.svg" alt="CI"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a> <img src="https://img.shields.io/badge/node-%E2%89%A522-339933?logo=nodedotjs&logoColor=white" alt="Node 22 or newer"> <img src="https://img.shields.io/badge/types-included-3178c6?logo=typescript&logoColor=white" alt="Types included"> <img src="https://img.shields.io/badge/dependencies-pino%20only-success" alt="Only dependency: pino">
+<a href="https://alibakhshandeh.github.io/logwharf/"><img src="https://img.shields.io/badge/docs-alibakhshandeh.github.io%2Flogwharf-c98a4b" alt="Documentation"></a> <a href="https://github.com/AliBakhshandeh/logwharf/actions/workflows/ci.yml"><img src="https://github.com/AliBakhshandeh/logwharf/actions/workflows/ci.yml/badge.svg" alt="CI"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a> <img src="https://img.shields.io/badge/node-%E2%89%A522-339933?logo=nodedotjs&logoColor=white" alt="Node 22 or newer"> <img src="https://img.shields.io/badge/types-included-3178c6?logo=typescript&logoColor=white" alt="Types included"> <img src="https://img.shields.io/badge/dependencies-1-success" alt="One dependency">
 
 [**Documentation**](https://alibakhshandeh.github.io/logwharf/) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Recipes](#recipes) · [Grafana](#send-logs-to-grafana) · [Configuration](#configuration) · [Contributing](CONTRIBUTING.md)
 
@@ -46,7 +46,7 @@ logwharf is that route, done once:
 | 🔒 **Secrets never leave** | Tokens, cookies, passwords and API keys are replaced with `[REDACTED]` at any depth, in any letter case, in child bindings and inside URLs. This happens before a line leaves the browser or the process. |
 | 🛡️ **A public route that is safe** | Body size, field count, depth and request rate are limited. A browser cannot fake `service`, `time` or `source`. |
 | 📊 **Grafana Loki built in** | Lines are batched and pushed to Loki and retried while it is down, with a memory limit. A ready-made dashboard is included. |
-| 🪶 **Small** | pino is the only dependency. Works with any framework that uses the standard `Request` and `Response`. |
+| 🪶 **Small** | One runtime dependency. Works with any framework that uses the standard `Request` and `Response`. |
 | 💥 **Never breaks your app** | Circular objects, `BigInt`, a full beacon queue, an offline browser: logging never throws. |
 
 ## Quick start
@@ -57,21 +57,13 @@ npm install logwharf
 
 There is no logger file to write: you configure the package once, and `import { logger } from "logwharf"` works everywhere. The examples use Next.js; [Recipes](#recipes) covers other setups.
 
-**1. Configure the browser** at the root of the app:
+**1. Configure the browser** in `instrumentation-client.ts`, which Next.js runs before the app becomes interactive:
 
-```tsx
-// app/layout.tsx
-import { LogwharfProvider } from "logwharf/react";
+```ts
+// instrumentation-client.ts
+import { configureLogger } from "logwharf";
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <html>
-      <body>
-        <LogwharfProvider config={{ service: "shop", level: "warn" }}>{children}</LogwharfProvider>
-      </body>
-    </html>
-  );
-}
+configureLogger({ service: "shop", level: "warn" });
 ```
 
 **2. Configure the server** once at startup. The browser config is not secret, but this one may be:
@@ -119,7 +111,7 @@ Requires Node 22 or newer. The package is ESM; CommonJS code can `require` it fr
 flowchart LR
     B["Browser<br/><code>logger.error()</code>"] -- "sendBeacon" --> R["Your route<br/><code>createClientLogHandler</code>"]
     S["Server code<br/><code>logger.error()</code>"] --> P
-    R -- "bounded and rate limited" --> P["pino<br/>+ redaction"]
+    R -- "bounded and rate limited" --> P["logger<br/>+ redaction"]
     P --> O["stdout<br/>JSON lines"]
     P -. "optional" .-> L[("Loki")]
     O -. "or a collector" .-> L
@@ -139,11 +131,12 @@ Only levels at or above `level` are written, and in the browser only those are s
 
 Use the quick start above. If the app has a `basePath`, add it to the browser config so the browser posts to the right URL:
 
-```tsx
-<LogwharfProvider config={{ service: "shop", basePath: "/shop" }}>{children}</LogwharfProvider>
+```ts
+// instrumentation-client.ts
+configureLogger({ service: "shop", basePath: "/shop" });
 ```
 
-`register()` in `instrumentation.ts` runs once per server runtime (Node.js and edge) before the first request.
+`instrumentation-client.ts` runs only in the browser and needs Next.js 15.3 or newer; on older versions, wrap the app in `LogwharfProvider` from `logwharf/react` instead. `register()` in `instrumentation.ts` runs once per server runtime (Node.js and edge) before the first request.
 
 </details>
 
@@ -279,10 +272,12 @@ Then open <http://localhost:3001/d/app-logs>.
 | `service` | `"app"` | `service` field of every server line |
 | `level` | `"error"` | lowest level that is written, and sent from the browser |
 | `basePath` | `""` | path prefix of the app |
-| `redactKeys` | `[]` | extra keys to redact, on top of the [built-in list](src/redact.ts) |
+| `redactKeys` | `[]` | extra keys to redact, on top of the [built-in list](https://alibakhshandeh.github.io/logwharf/security/redaction/#built-in-keys) |
 | `clientLogs.path` | `"/api/client-logs"` | where the browser sends its logs: a route of your app, or a full URL |
-| `clientLogs.limits` | [see `config.ts`](src/config.ts) | size limits of a browser line |
+| `clientLogs.limits` | [see the docs](https://alibakhshandeh.github.io/logwharf/configuration/client-limits/) | size limits of a browser line |
 | `clientLogs.rateLimit` | 60 per minute | per client and server instance |
+
+Every option with its type and default is in **[the configuration docs](https://alibakhshandeh.github.io/logwharf/configuration/options/)**.
 
 ### Rate limit behind proxies
 
@@ -308,7 +303,7 @@ createClientLogHandler({
 | `logwharf/server` | `createClientLogHandler`, `createRateLimiter` |
 | `logwharf/loki` | `createLokiStream` |
 
-Everything in `logwharf` is safe to import from browser code. `logwharf/react` needs React 18 or newer.
+Everything in `logwharf` is safe to import from browser code. `logwharf/react` needs React 18 or newer. Signatures and behavior of each export are in **[the API reference](https://alibakhshandeh.github.io/logwharf/reference/logwharf/)**.
 
 ### A logger of your own
 

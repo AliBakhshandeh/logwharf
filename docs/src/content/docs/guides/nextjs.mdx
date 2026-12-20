@@ -11,34 +11,30 @@ Three files, and no logger file of your own:
 
 <FileTree>
 - app/
-  - layout.tsx configures the browser
   - api/
     - client-logs/
       - route.ts receives browser logs
+- instrumentation-client.ts configures the browser
 - instrumentation.ts configures the server
 </FileTree>
 
-## 1. The browser: `LogwharfProvider`
+Put both instrumentation files in the root of the project, or in `src/` if the app uses one.
 
-```tsx
-// app/layout.tsx
-import { LogwharfProvider } from "logwharf/react";
+## 1. The browser: `instrumentation-client.ts`
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <html>
-      <body>
-        <LogwharfProvider config={{ service: "shop", level: "warn" }}>{children}</LogwharfProvider>
-      </body>
-    </html>
-  );
-}
+Next.js runs this file in the browser before the app becomes interactive, so every component can log, even during its first render.
+
+```ts
+// instrumentation-client.ts
+import { configureLogger } from "logwharf";
+
+configureLogger({ service: "shop", level: "warn" });
 ```
 
-`layout.tsx` stays a server component: the provider is a client component on its own. It configures the logger before any child renders, so a child can log during its first render.
+It ends up in the browser bundle, so it must never hold a secret.
 
 <Aside>
-The provider does nothing during server rendering, and it reads `config` once. Changing the prop later has no effect.
+`instrumentation-client.ts` needs Next.js 15.3 or newer. On older versions, wrap the app in [`LogwharfProvider`](/logwharf/reference/react/) in `app/layout.tsx` instead.
 </Aside>
 
 ## 2. The server: `instrumentation.ts`
@@ -80,8 +76,9 @@ logger.warn({ msg: "stock is low", productId });
 
 If the app sets `basePath` in `next.config`, add it to the **browser** config, so the browser posts to the right URL:
 
-```tsx
-<LogwharfProvider config={{ service: "shop", basePath: "/shop" }}>{children}</LogwharfProvider>
+```ts
+// instrumentation-client.ts
+configureLogger({ service: "shop", basePath: "/shop" });
 ```
 
 The browser then sends to `/shop/api/client-logs`.

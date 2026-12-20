@@ -18,14 +18,15 @@ test("does nothing during server rendering", () => {
   assert.equal(getLoggerConfig().service, "app");
 });
 
+let seenByChild = "";
+function Child() {
+  seenByChild = getLoggerConfig().service;
+  logger.error({ msg: "from a child" });
+  return null;
+}
+
 test("configures the logger before its children render", () => {
   Object.defineProperty(globalThis, "window", { value: {} });
-  let seenByChild = "";
-  const Child = () => {
-    seenByChild = getLoggerConfig().service;
-    logger.error({ msg: "from a child" });
-    return null;
-  };
   const html = renderToString(
     createElement(LogwharfProvider, { config: { service: "web", basePath: "/app" } }, createElement(Child), "text"),
   );

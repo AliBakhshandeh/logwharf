@@ -10,7 +10,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: "logwharf",
-      description: "One pino logger for the server and the browser, with redaction and Grafana Loki.",
+      description: "One logger for the server and the browser, with redaction and Grafana Loki.",
       logo: { src: "./src/assets/logo.svg" },
       favicon: "/favicon.svg",
       social: [{ icon: "github", label: "GitHub", href: repo }],
