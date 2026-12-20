@@ -11,7 +11,7 @@ import Diagram from "../../../components/Diagram.astro";
 
 ## The shared logger
 
-`import { logger } from "logwharf"` gives you a stand-in that always forwards to the current pino instance. `configureLogger` (or `LogwharfProvider` in the browser) replaces that instance. So a file that imported `logger` before the configuration ran still uses the new configuration.
+`import { logger } from "logwharf"` gives you a stand-in that always forwards to the current pino instance. `configureLogger` replaces that instance. So a file that imported `logger` before the configuration ran still uses the new configuration.
 
 The state lives on `globalThis` under `Symbol.for("logwharf.state")`. Bundlers sometimes load a package more than once (Next.js does, once per server layer), and all copies must see the same configuration. The [decision record](/logwharf/decisions/0002-shared-logger-on-globalthis/) explains why.
 

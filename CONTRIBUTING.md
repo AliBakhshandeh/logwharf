@@ -8,7 +8,7 @@ You need Node 22.18 or newer (the tests run TypeScript directly).
 
 ```sh
 npm ci
-npm run check   # type-check, tests, build
+npm run check   # lint, type-check, tests, build
 ```
 
 ## Where things are
@@ -66,4 +66,4 @@ LOKI_URL=http://localhost:3100 npm test
 
 ## Pull requests
 
-Keep one topic per pull request and make sure `npm run check` passes. Versions follow [semver](https://semver.org); maintainers change the version when they release.
+Keep one topic per pull request and make sure `npm run check` passes. `main` accepts changes only through pull requests, and a pull request can be merged only when CI passes. Versions follow [semver](https://semver.org); maintainers change the version when they release.

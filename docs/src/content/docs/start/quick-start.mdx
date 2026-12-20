@@ -24,21 +24,13 @@ You never write a logger file. You configure the package once in each runtime, a
 
 <Steps>
 
-1. **Configure the browser** at the root of the app.
+1. **Configure the browser** in `instrumentation-client.ts`, which Next.js runs before the app becomes interactive.
 
-   ```tsx
-   // app/layout.tsx
-   import { LogwharfProvider } from "logwharf/react";
+   ```ts
+   // instrumentation-client.ts
+   import { configureLogger } from "logwharf";
 
-   export default function RootLayout({ children }: { children: React.ReactNode }) {
-     return (
-       <html>
-         <body>
-           <LogwharfProvider config={{ service: "shop", level: "warn" }}>{children}</LogwharfProvider>
-         </body>
-       </html>
-     );
-   }
+   configureLogger({ service: "shop", level: "warn" });
    ```
 
 2. **Configure the server** once at startup.

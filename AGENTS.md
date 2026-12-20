@@ -4,7 +4,7 @@ These rules apply to every AI agent (Claude Code, Codex, Cursor, Copilot and oth
 
 ## Before you finish
 
-Run `npm run check`. It must pass: type-check, tests and build. If you changed `docs/`, also run `npm run build` in `docs/`: it fails on broken pages.
+Run `npm run check`. It must pass: lint, type-check, tests and build. If you changed `docs/`, also run `npm run build` in `docs/`: it fails on broken pages.
 
 ## Documentation contract
 
