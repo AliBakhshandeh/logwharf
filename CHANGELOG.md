@@ -4,6 +4,8 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-20
+
 ### Added
 
 - `clientLogs.captureErrors`: when it is `true`, the browser logs uncaught errors and unhandled promise rejections through the shared `logger`. Off by default.
