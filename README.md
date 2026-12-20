@@ -126,6 +126,8 @@ Only levels at or above `level` are written, and in the browser only those are s
 
 ## Recipes
 
+Tested guides for each framework, with the hook that catches its uncaught errors: [Next.js](https://alibakhshandeh.github.io/logwharf/guides/nextjs/), [React with Vite](https://alibakhshandeh.github.io/logwharf/guides/react-vite/), [React Router](https://alibakhshandeh.github.io/logwharf/guides/react-router/), [Preact](https://alibakhshandeh.github.io/logwharf/guides/preact/), [Vue](https://alibakhshandeh.github.io/logwharf/guides/vue/), [Nuxt](https://alibakhshandeh.github.io/logwharf/guides/nuxt/), [Svelte](https://alibakhshandeh.github.io/logwharf/guides/svelte/), [SvelteKit](https://alibakhshandeh.github.io/logwharf/guides/sveltekit/), [Angular](https://alibakhshandeh.github.io/logwharf/guides/angular/), [Solid](https://alibakhshandeh.github.io/logwharf/guides/solid/), [Astro](https://alibakhshandeh.github.io/logwharf/guides/astro/), [JavaScript without a framework](https://alibakhshandeh.github.io/logwharf/guides/vanilla-js/).
+
 <details>
 <summary><b>Next.js</b></summary>
 

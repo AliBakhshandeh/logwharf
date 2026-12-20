@@ -1,0 +1,77 @@
+---
+title: Plain JavaScript
+description: Use logwharf without a framework, and catch the errors that no framework catches.
+sidebar:
+  order: 12
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+logwharf needs no framework. This page uses a Vite app without one, but the two error listeners below belong in every browser app: they catch what a framework's error boundary does not.
+
+## Configure the browser
+
+At the top of the entry file:
+
+```js
+// src/main.js
+import { configureLogger, errorToLogContext, logger } from "logwharf";
+
+configureLogger({ service: "web", level: "warn", clientLogs: { path: "https://api.example.com/client-logs" } });
+
+window.addEventListener("error", (event) => {
+  logger.error({ msg: "uncaught error", error: errorToLogContext(event.error) });
+});
+window.addEventListener("unhandledrejection", (event) => {
+  logger.error({ msg: "unhandled promise rejection", error: errorToLogContext(event.reason) });
+});
+```
+
+Code that runs before this, such as the body of a module that `main.js` imports, uses the defaults and is not covered by the listeners. `clientLogs.path` works as in [React with Vite](/logwharf/guides/react-vite/#choose-where-the-lines-go): a full URL for an API on another domain (it must allow your site with CORS), or a path behind a proxy on the same domain.
+
+## Log
+
+```js
+import { logger } from "logwharf";
+
+logger.warn({ msg: "cart is empty", token: "SECRET" });
+```
+
+The server log gets `"token":"[REDACTED]"`.
+
+## What the listeners catch
+
+| Listener | Catches | `event.…` |
+|---|---|---|
+| `error` | an error thrown and not caught, for example in a click handler | `error` |
+| `unhandledrejection` | a promise that rejects with no `catch`, for example a failed `fetch` in an `async` click handler | `reason` |
+
+```js
+document.querySelector("#pay").addEventListener("click", () => {
+  throw new Error("card declined");
+});
+document.querySelector("#load").addEventListener("click", async () => {
+  const response = await fetch("https://api.example.com/cart");
+  return response.json();
+});
+```
+
+When the `fetch` fails, the server log gets:
+
+```json
+{"level":"error","service":"web","client":{...},"error":{"name":"TypeError","message":"Failed to fetch","stack":"TypeError: Failed to fetch\n    at HTMLButtonElement.<anonymous> (...)"},"msg":"[client] unhandled promise rejection","source":"browser"}
+```
+
+The browser still prints the error itself, as `Uncaught Error: card declined`, next to the `[client]` line from logwharf.
+
+## With a framework
+
+Add the same two listeners to the entry file of any framework, right after `configureLogger` and before the app renders. They catch errors in event handlers and async code. Errors that the framework's error boundary catches do not reach them, so each error is logged once: [Solid](/logwharf/guides/solid/), [Preact](/logwharf/guides/preact/) and [React Router](/logwharf/guides/react-router/) show both together.
+
+<Aside>
+Vue is different: `app.config.errorHandler` already receives errors in event handlers. See [Vue](/logwharf/guides/vue/).
+</Aside>
+
+## Receive the lines
+
+Mount `createClientLogHandler` on your API. [Node.js servers](/logwharf/guides/node-servers/) shows Hono and plain Node.js, and the payload for a backend in another language.

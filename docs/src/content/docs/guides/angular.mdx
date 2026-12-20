@@ -1,0 +1,142 @@
+---
+title: Angular
+description: Use logwharf in an Angular app, and log every error that reaches Angular's ErrorHandler.
+sidebar:
+  order: 9
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+logwharf needs no Angular package: configure it in `main.ts`, and import `logger` in any component or service. This page was tested with Angular 22, standalone components and the default zoneless setup that `ng new` creates.
+
+## Configure the browser
+
+```ts
+// src/main.ts
+import { bootstrapApplication } from "@angular/platform-browser";
+import { configureLogger } from "logwharf";
+import { App } from "./app/app";
+import { appConfig } from "./app/app.config";
+
+configureLogger({ service: "web", level: "warn", clientLogs: { path: "https://api.example.com/client-logs" } });
+
+bootstrapApplication(App, appConfig).catch((err) => console.error(err));
+```
+
+Call `configureLogger` before `bootstrapApplication`, so components log with this configuration from their first render. `clientLogs.path` works as in [React with Vite](/logwharf/guides/react-vite/#choose-where-the-lines-go): a full URL for an API on another domain (it must allow your site with CORS), or a path on the same domain.
+
+Angular's build picks pino's browser build by itself, with no error about Node.js modules. It warns once that pino is CommonJS:
+
+```
+▲ [WARNING] Module 'pino' used by 'node_modules/logwharf/dist/logger.js' is not ESM
+```
+
+The bundle works as it is. To silence the warning, allow pino in `angular.json`:
+
+```json
+"architect": {
+  "build": {
+    "options": {
+      "allowedCommonJsDependencies": ["pino"]
+    }
+  }
+}
+```
+
+## Log from a component
+
+```ts
+import { Component, OnInit } from "@angular/core";
+import { logger } from "logwharf";
+
+@Component({ selector: "app-root", template: `<h1>Cart</h1>` })
+export class App implements OnInit {
+  ngOnInit() {
+    logger.warn({ msg: "cart is empty", token: "eyJhbGci..." });
+  }
+}
+```
+
+The line reaches the server log with `"token":"[REDACTED]"`.
+
+## Log uncaught errors
+
+Angular sends errors that it catches to the `ErrorHandler`. Replace it with one that logs them, in the providers you pass to `bootstrapApplication`:
+
+```ts
+// src/app/app.config.ts
+import { ApplicationConfig, ErrorHandler, provideBrowserGlobalErrorListeners } from "@angular/core";
+import { errorToLogContext, logger } from "logwharf";
+
+class LogErrorHandler implements ErrorHandler {
+  handleError(error: unknown) {
+    logger.error({ msg: "angular error", error: errorToLogContext(error) });
+  }
+}
+
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideBrowserGlobalErrorListeners(),
+    { provide: ErrorHandler, useClass: LogErrorHandler },
+  ],
+};
+```
+
+Keep `provideBrowserGlobalErrorListeners()`. `ng new` adds it, and it sends errors that nothing else catches to the `ErrorHandler`:
+
+| Where the error is thrown | Logged without `provideBrowserGlobalErrorListeners()` | Logged with it |
+|---|---|---|
+| `ngOnInit`, also during the first render | yes | yes |
+| a `(click)` handler | yes | yes |
+| an `async` `(click)` handler (a rejected promise) | no, only `Uncaught (in promise)` in the console | yes |
+
+A failed `ngOnInit` then lands in your server log as:
+
+```json
+{"level":"error","service":"web","client":{"device":"desktop",...},"error":{"name":"Error","message":"broken on init","stack":"Error: broken on init\n    at e.ngOnInit (https://shop.example.com/main-SKAVTHIH.js:6:2189)\n    at ..."},"msg":"[client] angular error","source":"browser"}
+```
+
+`error` holds name, message and stack, from [`errorToLogContext`](/logwharf/guides/logging-well/#errors). In a production build the stack points into the minified bundle.
+
+<Aside type="caution">
+With your own `ErrorHandler`, Angular no longer prints these errors itself. logwharf prints them with the `[client]` prefix, with `console.warn`, as long as their level is at or above `level`.
+</Aside>
+
+## Receive the lines
+
+Mount `createClientLogHandler` on your API. [Node.js servers](/logwharf/guides/node-servers/) shows Hono and plain Node.js, and the payload for a backend in another language.
+
+### In the Angular SSR server
+
+With `@angular/ssr`, the Express server in `src/server.ts` can receive the lines itself. Angular's `createWebRequestFromNodeRequest` and `writeResponseToNodeResponse` convert between Express and the standard `Request` and `Response`:
+
+```ts
+// src/server.ts
+import {
+  AngularNodeAppEngine,
+  createNodeRequestHandler,
+  createWebRequestFromNodeRequest,
+  isMainModule,
+  writeResponseToNodeResponse,
+} from "@angular/ssr/node";
+import express from "express";
+import { configureLogger } from "logwharf";
+import { createClientLogHandler } from "logwharf/server";
+
+configureLogger({ service: "web", level: "warn" });
+const handleClientLog = createClientLogHandler();
+
+const app = express();
+
+app.post("/api/client-logs", async (req, res) => {
+  await writeResponseToNodeResponse(await handleClientLog(createWebRequestFromNodeRequest(req)), res);
+});
+
+// ... the rest of the generated server.ts
+```
+
+The browser then sends to a path on the same domain: `clientLogs: { path: "/api/client-logs" }` in `main.ts`.
+
+<Aside>
+With server rendering, component code also runs on the server. The `ngOnInit` above writes `cart is empty` twice: once while the server renders the page, as a server line without `[client]` and `source`, and once in the browser after hydration, as a `[client]` line.
+</Aside>
