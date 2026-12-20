@@ -74,6 +74,28 @@ You never write a logger file. You configure the package once in each runtime, a
 </Steps>
 
 </TabItem>
+<TabItem label="Vue">
+
+<Steps>
+
+1. **Configure the browser** in the entry file, before `mount`.
+
+   ```ts
+   // src/main.ts
+   import { createApp } from "vue";
+   import { configureLogger } from "logwharf";
+   import App from "./App.vue";
+
+   configureLogger({ service: "web", level: "warn", clientLogs: { path: "https://api.example.com/client-logs" } });
+
+   createApp(App).mount("#app");
+   ```
+
+2. **Log component errors** with `app.config.errorHandler`, and **receive the logs** on your backend. See [Vue](/logwharf/guides/vue/).
+
+</Steps>
+
+</TabItem>
 <TabItem label="Node.js server">
 
 <Steps>

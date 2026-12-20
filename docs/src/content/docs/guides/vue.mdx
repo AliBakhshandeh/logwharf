@@ -1,0 +1,77 @@
+---
+title: Vue
+description: Use logwharf in a Vue app, and log every component error that nothing catches.
+sidebar:
+  order: 3
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+logwharf needs no Vue package: configure it in the entry file, and import `logger` in any component.
+
+## Configure the browser
+
+```ts
+// src/main.ts
+import { createApp } from "vue";
+import { configureLogger } from "logwharf";
+import App from "./App.vue";
+
+configureLogger({ service: "web", level: "warn", clientLogs: { path: "https://api.example.com/client-logs" } });
+
+createApp(App).mount("#app");
+```
+
+Call `configureLogger` before `mount`, so components log with this configuration from their first render. `clientLogs.path` works as in [React with Vite](/logwharf/guides/react-vite/#choose-where-the-lines-go): a full URL for an API on another domain (it must allow your site with CORS), or a path behind a proxy on the same domain.
+
+## Log from a component
+
+```vue
+<script setup lang="ts">
+import { logger } from "logwharf";
+
+async function pay() {
+  const response = await fetch("/api/pay", { method: "POST" });
+  if (!response.ok) logger.warn({ msg: "payment refused", status: response.status });
+}
+</script>
+```
+
+## Log component errors
+
+Vue sends every error that a component does not catch to `app.config.errorHandler`: errors in setup, render, lifecycle hooks, watchers and event handlers such as `@click`. Log them there:
+
+```ts
+// src/main.ts
+import { createApp } from "vue";
+import { configureLogger, errorToLogContext, logger } from "logwharf";
+import App from "./App.vue";
+
+configureLogger({ service: "web", level: "warn", clientLogs: { path: "https://api.example.com/client-logs" } });
+
+const app = createApp(App);
+app.config.errorHandler = (error, instance, info) => {
+  logger.error({ msg: "vue error", component: instance?.$options.name, info, error: errorToLogContext(error) });
+};
+app.mount("#app");
+```
+
+A failed `onMounted` then lands in your server log as:
+
+```json
+{"level":"error","service":"web","component":"Broken","info":"https://vuejs.org/error-reference/#runtime-m","error":{"name":"Error","message":"broken on mount","stack":"Error: broken on mount\n    at ..."},"msg":"[client] vue error","source":"browser"}
+```
+
+| Field | Value |
+|---|---|
+| `component` | the component's `name`. A `<script setup>` component has one only if it sets it with `defineOptions({ name: "Broken" })`; otherwise the field is left out |
+| `info` | where the error happened. In development a text such as `mounted hook`; in a production build a link to Vue's [error reference](https://vuejs.org/error-reference/) |
+| `error` | name, message and stack, from [`errorToLogContext`](/logwharf/guides/logging-well/#errors) |
+
+<Aside type="caution">
+With an `errorHandler`, Vue no longer prints these errors itself. logwharf prints them with the `[client]` prefix, as long as their level is at or above `level`.
+</Aside>
+
+## Receive the lines
+
+Mount `createClientLogHandler` on your API. [Node.js servers](/logwharf/guides/node-servers/) shows Hono and plain Node.js, and the payload for a backend in another language.
