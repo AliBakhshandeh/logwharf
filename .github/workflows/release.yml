@@ -1,8 +1,10 @@
 name: Release
 
-# Push a tag such as v0.1.2 on main to publish that version to npm.
+# Push a tag such as v0.1.2 on main to stage that version on npm.
 # npm trusts this workflow (trusted publishing), so there is no npm token:
 # GitHub proves where the package comes from, and npm adds provenance.
+# The trusted publisher allows only staged publishing: the version goes live
+# when a maintainer approves it on npmjs.com with their 2FA.
 on:
   push:
     tags: ["v*"]
@@ -25,7 +27,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
       - name: The tag is on main and matches package.json
         run: |
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
@@ -34,4 +35,6 @@ jobs:
       - run: npm run check
         env:
           LOKI_URL: http://localhost:3100
-      - run: npm publish
+      # `npm stage` is missing from older npm (11.8 has none); pin one that has it.
+      - run: npm install -g npm@11.21.3
+      - run: npm stage publish
