@@ -1,0 +1,51 @@
+{
+  "name": "logwharf",
+  "version": "0.1.0",
+  "description": "One pino logger for server and browser: browser logs reach the server log, secrets are redacted, and everything can go to Grafana Loki.",
+  "keywords": [
+    "logger",
+    "pino",
+    "browser",
+    "isomorphic",
+    "loki",
+    "grafana",
+    "nextjs"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./server": {
+      "types": "./dist/server/index.d.ts",
+      "default": "./dist/server/index.js"
+    },
+    "./loki": {
+      "types": "./dist/loki.d.ts",
+      "default": "./dist/loki.js"
+    }
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "type-check": "tsc --noEmit",
+    "test": "node --test \"test/*.test.ts\"",
+    "check": "npm run type-check && npm test && npm run build",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "pino": "^10.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.0.2"
+  }
+}

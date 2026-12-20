@@ -1,0 +1,17 @@
+# Local only: Grafana is open without a login, so both ports are bound to this machine.
+name: logwharf
+
+services:
+  loki:
+    image: grafana/loki:3.7.11
+    ports: ["127.0.0.1:3100:3100"]
+
+  grafana:
+    image: grafana/grafana:13.3.3
+    depends_on: [loki]
+    ports: ["127.0.0.1:3001:3000"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+    volumes:
+      - ./provisioning:/etc/grafana/provisioning:ro

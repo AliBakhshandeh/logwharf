@@ -1,0 +1,48 @@
+import { pino, type Logger } from "pino";
+import { createBrowserWriter } from "./browser.ts";
+import { createLineRedactor } from "./redact.ts";
+import { safeStringify } from "./stringify.ts";
+import type { LoggerConfig, LogStream } from "./types.ts";
+
+export type { Logger };
+
+export interface CreateLoggerOptions {
+  /** Server only: extra places every line goes to, next to stdout. */
+  streams?: LogStream[];
+}
+
+/**
+ * The one logger of an app: create it once and share it.
+ * Server: JSON lines on stdout and on every `streams` entry.
+ * Browser: console, and a copy of each line to `config.clientLogs.path` (a route or a full URL).
+ */
+export function createLogger(config: LoggerConfig, { streams = [] }: CreateLoggerOptions = {}): Logger {
+  const { level, service } = config;
+  const redact = createLineRedactor(config.redactKeys);
+
+  if (typeof window !== "undefined") {
+    return pino({ level, browser: { asObject: true, serialize: true, write: createBrowserWriter(config, redact) } });
+  }
+
+  // Edge runtimes get pino's browser build: no `destination`, no `base`, and levels as numbers.
+  if (typeof pino.destination !== "function") {
+    const write = (entry: object) => {
+      try {
+        const { level: value, time, ...fields } = entry as Record<string, unknown>;
+        const line = redact(safeStringify({ level: pino.levels.labels[Number(value)], time, service, ...fields }));
+        console.log(line);
+        for (const stream of streams) stream.write(line);
+      } catch {
+        // Logging must never break the app.
+      }
+    };
+    return pino({ level, browser: { asObject: true, serialize: true, write } });
+  }
+
+  const stdout = pino.destination(1);
+  return pino(
+    { level, base: { service }, formatters: { level: (label) => ({ level: label }) }, hooks: { streamWrite: redact } },
+    // The logger already filters by level, so the streams take everything.
+    streams.length ? pino.multistream([stdout, ...streams].map((stream) => ({ stream, level: "trace" }))) : stdout,
+  );
+}
