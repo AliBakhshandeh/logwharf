@@ -14,6 +14,7 @@ Each file records one decision that is not obvious from the code: what was there
 | [0002](/logwharf/decisions/0002-shared-logger-on-globalthis/) | Keep the shared logger on `globalThis` |
 | [0003](/logwharf/decisions/0003-browser-logs-go-through-the-app/) | Browser logs go through a route of the app |
 | [0004](/logwharf/decisions/0004-lint-with-biome/) | Lint with Biome, and block merges that fail CI |
+| [0005](/logwharf/decisions/0005-package-shape-coverage-dependabot/) | Check the package shape and coverage, and update dependencies with Dependabot |
 
 ## Template
 
