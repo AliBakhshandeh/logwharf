@@ -157,6 +157,30 @@ A full URL is used as it is and is sent without cookies. That server must allow 
 </details>
 
 <details>
+<summary><b>Vue</b></summary>
+
+Configure the logger in `src/main.ts` before `mount`, and log every component error that nothing catches:
+
+```ts
+// src/main.ts
+import { createApp } from "vue";
+import { configureLogger, errorToLogContext, logger } from "logwharf";
+import App from "./App.vue";
+
+configureLogger({ service: "web", level: "warn", clientLogs: { path: "https://api.example.com/client-logs" } });
+
+const app = createApp(App);
+app.config.errorHandler = (error, instance, info) => {
+  logger.error({ msg: "vue error", component: instance?.$options.name, info, error: errorToLogContext(error) });
+};
+app.mount("#app");
+```
+
+Receive the logs on your backend as in the Hono or Node.js recipes. More in [the Vue guide](https://alibakhshandeh.github.io/logwharf/guides/vue/).
+
+</details>
+
+<details>
 <summary><b>Hono</b></summary>
 
 ```ts
