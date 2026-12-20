@@ -4,6 +4,13 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
+## 0.1.1 - 2026-12-20
+
+### Fixed
+
+- The "How it works" diagram in the README shows on npm too, as an image instead of a mermaid code block.
+- The npm page links its homepage to the documentation site.
+
 ## 0.1.0 - 2026-12-20
 
 First release.
