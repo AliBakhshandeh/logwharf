@@ -1,0 +1,149 @@
+---
+title: React Router
+description: Set up logwharf in a React Router app in framework mode, the successor of Remix.
+sidebar:
+  order: 3
+---
+
+import { FileTree, Aside } from "@astrojs/starlight/components";
+
+The app has its own server, so the browser lines go to a route of the same app. Five files:
+
+<FileTree>
+- app/
+  - routes/
+    - api.client-logs.ts receives browser logs
+  - entry.client.tsx configures the browser
+  - entry.server.tsx configures the server
+  - root.tsx logs render errors
+  - routes.ts
+</FileTree>
+
+`entry.client.tsx` and `entry.server.tsx` are hidden by default. Create them with:
+
+```sh
+npx react-router reveal
+```
+
+## 1. The browser: `entry.client.tsx`
+
+Call `configureLogger` before `hydrateRoot`, so every component can log during its first render:
+
+```tsx
+// app/entry.client.tsx
+import { startTransition, StrictMode } from "react";
+import { hydrateRoot } from "react-dom/client";
+import { HydratedRouter } from "react-router/dom";
+import { configureLogger, errorToLogContext, logger } from "logwharf";
+
+configureLogger({ service: "shop", level: "warn" });
+
+window.addEventListener("error", (event) => {
+  logger.error({ msg: "uncaught error", error: errorToLogContext(event.error) });
+});
+window.addEventListener("unhandledrejection", (event) => {
+  logger.error({ msg: "unhandled promise rejection", error: errorToLogContext(event.reason) });
+});
+
+startTransition(() => {
+  hydrateRoot(
+    document,
+    <StrictMode>
+      <HydratedRouter />
+    </StrictMode>,
+  );
+});
+```
+
+The browser sends to the default path, `/api/client-logs`, on the same domain, with `sendBeacon`. The two listeners catch errors in event handlers such as `onClick`; see [Plain JavaScript](/logwharf/guides/vanilla-js/).
+
+## 2. The server: `entry.server.tsx`
+
+Configure the logger at the top of the module. The server build loads it once when the server starts, before the first request. `handleError` logs the errors that React Router catches on the server:
+
+```tsx
+// app/entry.server.tsx
+import type { HandleErrorFunction } from "react-router";
+import { configureLogger, errorToLogContext, logger } from "logwharf";
+
+configureLogger({ service: "shop", level: "warn" });
+
+export const handleError: HandleErrorFunction = (error, { request }) => {
+  if (!request.signal.aborted) logger.error({ msg: "server error", url: request.url, error: errorToLogContext(error) });
+};
+
+// ... the rest of the file, as `reveal` created it
+```
+
+This file runs only on the server, so it is the place for anything secret, such as [Loki credentials](/logwharf/guides/grafana/).
+
+## 3. The route: `api.client-logs.ts`
+
+A route with an `action` and no default export is a resource route. Return the handler's `Response`:
+
+```ts
+// app/routes/api.client-logs.ts
+import { createClientLogHandler } from "logwharf/server";
+import type { Route } from "./+types/api.client-logs";
+
+const handleClientLog = createClientLogHandler();
+
+export function action({ request }: Route.ActionArgs) {
+  return handleClientLog(request);
+}
+```
+
+Add it to `app/routes.ts`:
+
+```ts
+// app/routes.ts
+import { type RouteConfig, index, route } from "@react-router/dev/routes";
+
+export default [
+  index("routes/home.tsx"),
+  route("api/client-logs", "routes/api.client-logs.ts"),
+] satisfies RouteConfig;
+```
+
+A logged `logger.warn({ msg: "cart is empty", token: "SECRET" })` then lands in the server log as:
+
+```json
+{"level":"warn","service":"shop","client":{...},"token":"[REDACTED]","msg":"[client] cart is empty","source":"browser"}
+```
+
+## Log render errors
+
+A route's `ErrorBoundary` catches the errors its component throws while rendering and in its effects. Log the error in an effect, so it is logged once, in the browser:
+
+```tsx
+// app/root.tsx
+import { useEffect } from "react";
+import { isRouteErrorResponse, useRouteError } from "react-router";
+import { errorToLogContext, logger } from "logwharf";
+
+export function ErrorBoundary() {
+  const error = useRouteError();
+  useEffect(() => {
+    logger.error({ msg: "route error", error: errorToLogContext(error) });
+  }, [error]);
+  return <p>{isRouteErrorResponse(error) ? `${error.status} ${error.statusText}` : "Something went wrong."}</p>;
+}
+```
+
+A failed `useEffect` lands in the server log as:
+
+```json
+{"level":"error","service":"shop","client":{...},"error":{"name":"Error","message":"broken in effect","stack":"Error: broken in effect\n    at ..."},"msg":"[client] route error","source":"browser"}
+```
+
+## What catches what
+
+| Error | Caught by |
+|---|---|
+| thrown in `onClick` | the `error` listener in `entry.client.tsx` |
+| render or effect error after a client-side navigation | `ErrorBoundary`, in the browser |
+| render error on the first page load | `handleError` on the server, then `ErrorBoundary` in the browser |
+
+<Aside type="caution">
+A render error on the first page load happens on the server, so it is logged twice. `handleError` logs the real error with its stack. In a production build React Router hides server errors from the browser, so `ErrorBoundary` logs only `{"name":"Error","message":"Unexpected Server Error"}`.
+</Aside>

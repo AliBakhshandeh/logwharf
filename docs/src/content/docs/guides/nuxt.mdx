@@ -1,0 +1,123 @@
+---
+title: Nuxt
+description: Set up logwharf in a Nuxt app, and log every component error that nothing catches.
+sidebar:
+  order: 6
+---
+
+import { FileTree, Aside } from "@astrojs/starlight/components";
+
+Three files, and no logger file of your own:
+
+<FileTree>
+- app/
+  - plugins/
+    - logwharf.client.ts configures the browser and logs component errors
+- server/
+  - api/
+    - client-logs.post.ts receives browser logs
+  - plugins/
+    - logwharf.ts configures the server
+</FileTree>
+
+This page uses the Nuxt 4 layout, where plugins live in `app/`. Tested with Nuxt 4.7, which runs Nitro 2 and h3 1.
+
+## 1. The browser: a client plugin
+
+```ts
+// app/plugins/logwharf.client.ts
+import { configureLogger, errorToLogContext, logger } from "logwharf";
+
+export default defineNuxtPlugin((nuxtApp) => {
+  configureLogger({ service: "shop", level: "warn" });
+
+  nuxtApp.hook("vue:error", (error, instance, info) => {
+    logger.error({ msg: "vue error", component: instance?.$options.__name, info, error: errorToLogContext(error) });
+  });
+  nuxtApp.hook("app:error", (error) => {
+    logger.error({ msg: "app error", error: errorToLogContext(error) });
+  });
+});
+```
+
+The `.client.ts` suffix makes Nuxt run the plugin only in the browser, before the app mounts, so components log with this configuration from their first render. The file ends up in the browser bundle, so it must never hold a secret.
+
+With no `clientLogs.path`, the browser sends to `/api/client-logs`, the route in step 3.
+
+## 2. The server: a Nitro plugin
+
+```ts
+// server/plugins/logwharf.ts
+import { configureLogger } from "logwharf";
+
+export default defineNitroPlugin(() => {
+  configureLogger({ service: "shop", level: "warn" });
+});
+```
+
+Nitro runs its plugins once, when the server starts. This file runs only on the server, so it is the place for anything secret, such as [Loki credentials](/logwharf/guides/grafana/).
+
+## 3. The route: `createClientLogHandler`
+
+```ts
+// server/api/client-logs.post.ts
+import { createClientLogHandler } from "logwharf/server";
+
+const handler = createClientLogHandler();
+
+export default defineEventHandler((event) => handler(toWebRequest(event)));
+```
+
+The `.post.ts` suffix limits the route to `POST`. `toWebRequest` comes from h3 and is auto-imported: it turns the h3 event into the standard `Request` the handler expects. See [the handler reference](/logwharf/reference/server/) for its options.
+
+## Log from a component
+
+```vue
+<script setup lang="ts">
+import { logger } from "logwharf";
+
+onMounted(() => {
+  logger.warn({ msg: "cart is empty", token: "SECRET" });
+});
+</script>
+```
+
+The Nuxt server prints:
+
+```json
+{"level":"warn","time":1797767150519,"service":"shop","client":{"userAgent":"...","device":"desktop",...},"token":"[REDACTED]","msg":"[client] cart is empty","source":"browser"}
+```
+
+## Which hook catches what
+
+| Error | `vue:error` | `app:error` |
+|---|---|---|
+| thrown in a lifecycle hook such as `onMounted` | yes | only during the first hydration |
+| thrown in an event handler such as `@click` | yes | no |
+| thrown in a Nuxt plugin | no | yes |
+
+A failed `onMounted` lands in the server log as:
+
+```json
+{"level":"error","time":1797767153969,"service":"shop","client":{...},"component":"BrokenWidget","info":"https://vuejs.org/error-reference/#runtime-m","error":{"name":"Error","message":"broken on mount","stack":"Error: broken on mount\n    at ..."},"msg":"[client] vue error","source":"browser"}
+```
+
+| Field | Value |
+|---|---|
+| `component` | the file name of a `<script setup>` component, which Vue keeps in `$options.__name`. `app.vue` reports `app` |
+| `info` | where the error happened. With `nuxi dev` a text such as `mounted hook` or `native event handler`; in a production build a link to Vue's [error reference](https://vuejs.org/error-reference/) |
+| `error` | name, message and stack, from [`errorToLogContext`](/logwharf/guides/logging-well/#errors) |
+
+<Aside>
+Use the hooks, not `nuxtApp.vueApp.config.errorHandler`. Nuxt sets its own `errorHandler` until the app has hydrated, and uses it to show the error page; `vue:error` receives the same component errors without taking that slot.
+</Aside>
+
+<Aside type="caution">
+An error in a component during the first hydration reaches both hooks, so it is logged twice: once as `vue error`, once as `app error`. Nuxt then shows its error page. After hydration, component errors reach only `vue:error`.
+</Aside>
+
+`vue:error` does not stop the error: Vue still prints it in the browser console.
+
+## `nuxi dev` prints each line twice
+
+In development, Nuxt copies the browser console into the terminal. Each browser line then appears twice there: once as `[console.warn] [client] {...}` from the browser, once as the JSON line the route writes. A production server (`node .output/server/index.mjs`) prints only the JSON line.

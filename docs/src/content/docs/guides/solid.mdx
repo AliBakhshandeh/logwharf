@@ -1,0 +1,100 @@
+---
+title: Solid
+description: Use logwharf in a Solid app built with Vite, and log every error that nothing catches.
+sidebar:
+  order: 10
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+logwharf needs no Solid package: configure it in the entry file, and import `logger` in any component. This page uses Solid 2, where `<ErrorBoundary>` is now called `<Errored>`.
+
+## Configure the browser
+
+```tsx
+// src/index.tsx
+import { render } from "@solidjs/web";
+import { configureLogger } from "logwharf";
+import App from "./App.tsx";
+
+configureLogger({ service: "web", level: "warn", clientLogs: { path: "https://api.example.com/client-logs" } });
+
+render(() => <App />, document.getElementById("root")!);
+```
+
+Call `configureLogger` before `render`, so components log with this configuration from their first render. `clientLogs.path` works as in [React with Vite](/logwharf/guides/react-vite/#choose-where-the-lines-go): a full URL for an API on another domain (it must allow your site with CORS), or a path behind a proxy on the same domain.
+
+## Log from a component
+
+```tsx
+import { onSettled } from "solid-js";
+import { logger } from "logwharf";
+
+export default function Cart() {
+  onSettled(() => logger.warn({ msg: "cart is empty", token: "SECRET" }));
+  return <p>Your cart is empty.</p>;
+}
+```
+
+The server log gets `"token":"[REDACTED]"`.
+
+## Log component errors
+
+`<Errored>` catches errors thrown while its children render, and in their `onSettled` callbacks. Log them in the `fallback` function:
+
+```tsx
+import { Errored } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { errorToLogContext, logger } from "logwharf";
+
+export function Logged(props: { children: JSX.Element }) {
+  return (
+    <Errored
+      fallback={(error) => {
+        logger.error({ msg: "solid render error", error: errorToLogContext(error()) });
+        return <p>Something went wrong.</p>;
+      }}
+    >
+      {props.children}
+    </Errored>
+  );
+}
+```
+
+`error` is an accessor: call `error()` to get the error. A failed `onSettled` then lands in your server log as:
+
+```json
+{"level":"error","service":"web","client":{...},"error":{"name":"Error","message":"broken on settle","stack":"Error: broken on settle\n    at ..."},"msg":"[client] solid render error","source":"browser"}
+```
+
+<Aside type="caution">
+Solid does not print the errors that `<Errored>` catches. logwharf prints them with the `[client]` prefix, as long as their level is at or above `level`.
+</Aside>
+
+## Log errors in event handlers
+
+`<Errored>` does not catch errors in event handlers such as `onClick`, or rejected promises. Catch them on `window`, in the entry file, after `configureLogger`:
+
+```tsx
+// src/index.tsx
+import { render } from "@solidjs/web";
+import { configureLogger, errorToLogContext, logger } from "logwharf";
+import App from "./App.tsx";
+
+configureLogger({ service: "web", level: "warn", clientLogs: { path: "https://api.example.com/client-logs" } });
+
+window.addEventListener("error", (event) => {
+  logger.error({ msg: "uncaught error", error: errorToLogContext(event.error) });
+});
+window.addEventListener("unhandledrejection", (event) => {
+  logger.error({ msg: "unhandled promise rejection", error: errorToLogContext(event.reason) });
+});
+
+render(() => <App />, document.getElementById("root")!);
+```
+
+Errors that `<Errored>` caught do not reach these listeners, so each error is logged once. [Plain JavaScript](/logwharf/guides/vanilla-js/) explains the two listeners.
+
+## Receive the lines
+
+Mount `createClientLogHandler` on your API. [Node.js servers](/logwharf/guides/node-servers/) shows Hono and plain Node.js, and the payload for a backend in another language.

@@ -1,0 +1,160 @@
+---
+title: Astro
+description: Set up logwharf in an Astro site, with islands, and log uncaught browser errors.
+sidebar:
+  order: 11
+---
+
+import { FileTree, Aside } from "@astrojs/starlight/components";
+
+Four files:
+
+<FileTree>
+- src/
+  - layouts/
+    - Base.astro loads the browser config and logs uncaught errors
+  - lib/
+    - logger.ts configures the browser
+  - pages/
+    - api/
+      - client-logs.ts receives browser logs
+  - middleware.ts configures the server
+- astro.config.mjs
+</FileTree>
+
+Tested with Astro 7.5 and `@astrojs/node` 11.
+
+## 1. An adapter
+
+The route that receives browser logs runs on demand, so the site needs an adapter. With Node.js:
+
+```js
+// astro.config.mjs
+import { defineConfig } from "astro/config";
+import node from "@astrojs/node";
+
+export default defineConfig({
+  adapter: node({ mode: "standalone" }),
+});
+```
+
+Islands also need their UI integration, such as `@astrojs/preact`, in `integrations`.
+
+The site can stay static (the default `output`): only the route opts out of prerendering. Run the build with `node ./dist/server/entry.mjs`.
+
+## 2. The browser: `src/lib/logger.ts`
+
+```ts
+// src/lib/logger.ts
+import { configureLogger } from "logwharf";
+
+// Server code imports this file too when it renders islands: configure the browser only.
+if (!import.meta.env.SSR) configureLogger({ service: "shop", level: "warn" });
+
+export { logger } from "logwharf";
+```
+
+Import `logger` from this file, not from `logwharf`, in browser code: scripts and islands. An ES module runs once, before any module that imports it, so every line is logged with this configuration.
+
+The `import.meta.env.SSR` check matters for islands: Astro also renders them on the server, and without it this browser config would replace the server config from step 3.
+
+## 3. The server: `src/middleware.ts`
+
+```ts
+// src/middleware.ts
+import { defineMiddleware } from "astro:middleware";
+import { configureLogger } from "logwharf";
+
+configureLogger({ service: "shop", level: "warn" });
+
+export const onRequest = defineMiddleware((_context, next) => next());
+```
+
+The module-level call runs once, before the first on-demand page or endpoint. This file runs only on the server, so it is the place for anything secret, such as [Loki credentials](/logwharf/guides/grafana/).
+
+## 4. The route: `createClientLogHandler`
+
+```ts
+// src/pages/api/client-logs.ts
+import type { APIRoute } from "astro";
+import { createClientLogHandler } from "logwharf/server";
+
+export const prerender = false;
+
+const handler = createClientLogHandler();
+
+export const POST: APIRoute = ({ request }) => handler(request);
+```
+
+Astro passes a standard `Request`, so the handler takes it as is. With no `clientLogs.path`, the browser already sends to `/api/client-logs`. See [the handler reference](/logwharf/reference/server/) for the options.
+
+## Log uncaught errors
+
+Load the config in the layout, and listen for errors that nothing catches:
+
+```astro
+---
+// src/layouts/Base.astro
+---
+<html lang="en">
+  <head>
+    <script>
+      import { errorToLogContext } from "logwharf";
+      import { logger } from "../lib/logger";
+
+      window.addEventListener("error", (event) => {
+        logger.error({ msg: "uncaught error", error: errorToLogContext(event.error) });
+      });
+      window.addEventListener("unhandledrejection", (event) => {
+        logger.error({ msg: "unhandled rejection", error: errorToLogContext(event.reason) });
+      });
+    </script>
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>
+```
+
+Astro bundles the `<script>` and adds it once per page, however many times the layout or component appears. `error` catches an error thrown in a click handler; `unhandledrejection` catches a rejected promise that nothing awaits. A thrown click handler lands in the server log as:
+
+```json
+{"level":"error","time":1797767390532,"service":"shop","client":{"userAgent":"...","device":"desktop",...},"error":{"name":"Error","message":"pay click failed","stack":"Error: pay click failed\n    at HTMLButtonElement.<anonymous> (...)"},"msg":"[client] uncaught error","source":"browser"}
+```
+
+## Log from a page or an island
+
+```astro
+<script>
+  import { logger } from "../lib/logger";
+
+  logger.warn({ msg: "cart is empty", token: "SECRET" });
+</script>
+```
+
+```tsx
+// src/components/Cart.tsx, rendered with client:load
+import { useEffect } from "preact/hooks";
+import { logger } from "../lib/logger";
+
+export default function Cart() {
+  useEffect(() => {
+    logger.warn({ msg: "island mounted" });
+  }, []);
+  return <p>Cart</p>;
+}
+```
+
+The Astro server prints:
+
+```json
+{"level":"warn","time":1797767388441,"service":"shop","client":{"userAgent":"...","device":"desktop",...},"token":"[REDACTED]","msg":"[client] cart is empty","source":"browser"}
+```
+
+<Aside type="caution">
+Do not call `configureLogger` inside the layout `<script>` itself. The browser runs that script only after it has parsed the whole page, but an island hydrates as soon as it arrives. On a page that streams slowly, an island then logs with the defaults (level `error`) and its warnings are lost. Importing `logger` from `src/lib/logger.ts` avoids that. For the same reason, the error listeners miss errors thrown before the layout script runs.
+</Aside>
+
+## `astro dev` prints each line twice
+
+In development, Astro copies the browser console into the terminal. Each browser line then appears twice there: once as `[console.warn] [client] {...}` from the browser, once as the JSON line the route writes. A production server prints only the JSON line.

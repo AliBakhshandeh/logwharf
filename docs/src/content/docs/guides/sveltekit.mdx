@@ -1,0 +1,153 @@
+---
+title: SvelteKit
+description: Set up logwharf in a SvelteKit app, and log every error that nothing catches, in the browser and on the server.
+sidebar:
+  order: 8
+---
+
+import { FileTree, Aside } from "@astrojs/starlight/components";
+
+Three files, and no logger file of your own:
+
+<FileTree>
+- src/
+  - routes/
+    - api/
+      - client-logs/
+        - +server.ts receives browser logs
+  - hooks.client.ts configures the browser
+  - hooks.server.ts configures the server
+</FileTree>
+
+This page uses SvelteKit 3, where the hook types come from `@sveltejs/kit/hooks`.
+
+## 1. The browser: `hooks.client.ts`
+
+SvelteKit calls `init` once in the browser, before it loads the first route, so every component can log, even during its first render.
+
+```ts
+// src/hooks.client.ts
+import type { ClientInit } from "@sveltejs/kit/hooks";
+import { configureLogger } from "logwharf";
+
+export const init: ClientInit = () => {
+  configureLogger({ service: "shop", level: "warn" });
+};
+```
+
+With no `clientLogs.path`, the browser sends its lines to `/api/client-logs` of the same app. This file ends up in the browser bundle, so it must never hold a secret.
+
+## 2. The server: `hooks.server.ts`
+
+SvelteKit calls `init` once, before the server responds to its first request.
+
+```ts
+// src/hooks.server.ts
+import type { ServerInit } from "@sveltejs/kit/hooks";
+import { configureLogger } from "logwharf";
+
+export const init: ServerInit = () => {
+  configureLogger({ service: "shop", level: "warn" });
+};
+```
+
+This file runs only on the server, so it is the place for anything secret. The browser config and the server config can differ.
+
+## 3. The route: `createClientLogHandler`
+
+```ts
+// src/routes/api/client-logs/+server.ts
+import { createClientLogHandler } from "logwharf/server";
+import type { RequestHandler } from "./$types";
+
+const handleClientLog = createClientLogHandler();
+
+export const POST: RequestHandler = ({ request }) => handleClientLog(request);
+```
+
+A browser line then lands in the stdout of the SvelteKit server:
+
+```json
+{"level":"warn","time":1797767069229,"service":"shop","client":{...},"token":"[REDACTED]","msg":"[client] cart is empty","source":"browser"}
+```
+
+To receive the lines on a separate backend instead, set a full URL in `clientLogs.path` and see [Node.js servers](/logwharf/guides/node-servers/).
+
+## Log from anywhere
+
+```svelte
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { logger } from "logwharf";
+
+  onMount(() => logger.warn({ msg: "cart is empty", token: "SECRET" }));
+</script>
+```
+
+The same `logger` works in `+page.server.ts`, `+server.ts` and the hooks.
+
+## Log errors
+
+SvelteKit sends the errors it catches to `handleError`, one in each hooks file. Event handlers are not part of it, so log those from `window`:
+
+```ts
+// src/hooks.client.ts
+import type { ClientInit, HandleClientError } from "@sveltejs/kit/hooks";
+import { configureLogger, errorToLogContext, logger } from "logwharf";
+
+export const init: ClientInit = () => {
+  configureLogger({ service: "shop", level: "warn" });
+
+  window.addEventListener("error", (event) => {
+    logger.error({ msg: "uncaught error", error: errorToLogContext(event.error) });
+  });
+  window.addEventListener("unhandledrejection", (event) => {
+    logger.error({ msg: "unhandled rejection", error: errorToLogContext(event.reason) });
+  });
+};
+
+export const handleError: HandleClientError = ({ kind, error, event }) => {
+  if (kind === "unknown") logger.error({ msg: "sveltekit error", route: event.route.id, error: errorToLogContext(error) });
+};
+```
+
+```ts
+// src/hooks.server.ts
+import type { HandleServerError, ServerInit } from "@sveltejs/kit/hooks";
+import { configureLogger, errorToLogContext, logger } from "logwharf";
+
+export const init: ServerInit = () => {
+  configureLogger({ service: "shop", level: "warn" });
+};
+
+export const handleError: HandleServerError = ({ kind, error, event }) => {
+  if (kind === "unknown") logger.error({ msg: "sveltekit error", route: event.route.id, error: errorToLogContext(error) });
+};
+```
+
+`kind === "unknown"` keeps only the errors your code threw: 404s and errors thrown with SvelteKit's `error()` helper are left out.
+
+| Error | Caught by |
+|---|---|
+| a `load` in `+page.server.ts` throws | server `handleError` |
+| a page's script throws while the server renders it | server `handleError` |
+| a page's script throws after a client-side navigation | client `handleError` |
+| `onMount` throws, on the first load or after a navigation | client `handleError` |
+| an event handler such as `onclick` throws | `window` `error` |
+| an `async` event handler throws | `window` `unhandledrejection` |
+
+Each error is logged once. A failed `onMount` lands in the server log as:
+
+```json
+{"level":"error","time":1797767071833,"service":"shop","client":{...},"route":"/broken","error":{"name":"Error","message":"broken on mount","stack":"Error: broken on mount\n    at http://127.0.0.1:3305/_app/immutable/nodes/3.BhBK3gof.js:1:175 ..."},"msg":"[client] sveltekit error","source":"browser"}
+```
+
+and a failed server `load`, written by the server itself, without `[client]`:
+
+```json
+{"level":"error","time":1797767048538,"service":"shop","msg":"sveltekit error","route":"/load-error","error":{"name":"Error","message":"broken in load","stack":"Error: broken in load\n    at load (src/routes/load-error/+page.server.ts:2:9)"}}
+```
+
+<Aside type="caution">
+In `vite dev`, Vite also copies the browser console to the terminal, so each browser line shows there twice: once as `[vite] (client) [console.warn] [client] ...`, and once as the JSON line from your route. A production build (`node build` with `@sveltejs/adapter-node`) prints only the JSON line.
+</Aside>
