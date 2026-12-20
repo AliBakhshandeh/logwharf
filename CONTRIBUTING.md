@@ -82,4 +82,6 @@ Maintainers release in two steps:
    git tag v0.1.2 && git push origin v0.1.2
    ```
 
-The [Release workflow](.github/workflows/release.yml) checks that the tag is on `main` and matches `package.json`, runs `npm run check`, and publishes to npm with [trusted publishing](https://docs.npmjs.com/trusted-publishers): no npm token, and npm shows where the package was built. Nobody publishes from their own machine.
+The [Release workflow](.github/workflows/release.yml) checks that the tag is on `main` and matches `package.json`, runs `npm run check`, and stages the version on npm with [trusted publishing](https://docs.npmjs.com/trusted-publishers): no npm token, and npm shows where the package was built. Nobody publishes from their own machine.
+
+3. A maintainer opens the package on npmjs.com, checks the staged version and approves it with their 2FA. Only then can people install it. A staged version that is wrong is rejected, and nothing is published.
