@@ -22,7 +22,9 @@ let sessionId: string | undefined;
 /** One id per browser tab: it survives reloads and ends with the tab. It is random and says nothing about the user. */
 function getSessionId(): string {
   if (sessionId) return sessionId;
-  const create = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  // randomUUID exists only on HTTPS and localhost; getRandomValues exists everywhere.
+  const create = () =>
+    crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
   try {
     sessionId = sessionStorage.getItem(SESSION_KEY) ?? undefined;
     if (!sessionId) {
