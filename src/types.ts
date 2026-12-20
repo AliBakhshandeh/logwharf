@@ -27,8 +27,10 @@ export type LoggerConfig = {
     /** Where the browser sends its logs: a route of this app without `basePath`, or a full URL of another server. */
     path: string;
     limits: ClientLogLimits;
-    /** Per client and server instance. */
+    /** Per client and server instance. The browser also stops sending above it, and counts what it held back. */
     rateLimit: { limit: number; windowMs: number };
+    /** Browser: log uncaught errors and unhandled promise rejections through the shared `logger`. Off by default. */
+    captureErrors: boolean;
   };
 };
 
@@ -38,6 +40,7 @@ export type LoggerConfigInput = Omit<Partial<LoggerConfig>, "clientLogs"> & {
     path?: string;
     limits?: Partial<ClientLogLimits>;
     rateLimit?: Partial<LoggerConfig["clientLogs"]["rateLimit"]>;
+    captureErrors?: boolean;
   };
 };
 
@@ -69,6 +72,8 @@ export type LogConnectionInfo = {
 };
 
 export type ClientLogContext = {
+  /** Random id of the browser tab: lines with the same id come from the same tab. */
+  sessionId?: string;
   userAgent?: string;
   device?: LogDeviceType;
   online?: boolean;

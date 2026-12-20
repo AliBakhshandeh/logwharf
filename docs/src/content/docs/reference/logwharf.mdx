@@ -31,6 +31,50 @@ Sets the configuration of the shared `logger` and returns it with the defaults f
 |---|---|
 | `input` | the [options](/logwharf/configuration/options/) |
 | `options.streams` | server only: more places every line goes to, next to stdout, such as a [Loki stream](/logwharf/reference/loki/) |
+| `options.context` | server and edge: a function that returns fields for every line, read when the line is written. See [Request id and trace id](#request-id-and-trace-id) |
+
+### Request id and trace id
+
+`context` adds fields that depend on where the code runs, such as the id of the current request, without passing a child logger around. The fields of the log call and of a child logger win over them, and they are redacted like the rest of the line. If the function throws, the line is written without them.
+
+A request id kept in `AsyncLocalStorage`:
+
+```ts
+import { AsyncLocalStorage } from "node:async_hooks";
+import { randomUUID } from "node:crypto";
+import { createServer } from "node:http";
+import { configureLogger, logger } from "logwharf";
+
+const requestContext = new AsyncLocalStorage<{ requestId: string }>();
+configureLogger({ service: "api", level: "info" }, { context: () => requestContext.getStore() });
+
+createServer((req, res) => {
+  const requestId = String(req.headers["x-request-id"] ?? randomUUID());
+  requestContext.run({ requestId }, () => {
+    logger.info({ url: req.url }, "request"); // has requestId
+    res.end("ok");
+  });
+}).listen(3000);
+```
+
+The OpenTelemetry trace id, so Grafana can open the trace of a line:
+
+```ts
+import { trace } from "@opentelemetry/api";
+import { configureLogger } from "logwharf";
+
+configureLogger(
+  { service: "api" },
+  {
+    context: () => {
+      const span = trace.getActiveSpan()?.spanContext();
+      return span && { trace_id: span.traceId, span_id: span.spanId };
+    },
+  },
+);
+```
+
+In the browser, lines are tied together by `client.sessionId` instead: see [`getClientLogContext`](#getclientlogcontext).
 
 ## `getLoggerConfig`
 
@@ -156,6 +200,8 @@ function getClientLogContext(): { client?: ClientLogContext };
 
 The `client` field the browser adds to every line it sends. Empty on the server.
 
+`client.sessionId` is a random id of the browser tab. It is kept in `sessionStorage`, so it survives a reload and ends with the tab; without `sessionStorage` it lasts as long as the page. Lines with the same id come from the same tab. It is not a cookie and says nothing about the user.
+
 ## Types
 
 ```ts
@@ -170,6 +216,7 @@ type LoggerConfig = {
     path: string;
     limits: ClientLogLimits;
     rateLimit: { limit: number; windowMs: number };
+    captureErrors: boolean;
   };
 };
 
@@ -187,6 +234,7 @@ type ClientLogLimits = {
 
 interface CreateLoggerOptions {
   streams?: LogStream[];
+  context?: () => object | undefined;
 }
 
 interface LogStream {

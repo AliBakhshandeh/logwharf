@@ -40,11 +40,19 @@ Batches lines and pushes them to the Loki HTTP API (`POST /loki/api/v1/push`). P
 
 ### `flush()`
 
-Sends everything that waits, and resolves when the attempt is over. If Loki is down, the lines stay in the queue and `flush()` still resolves. Call it when the process stops:
+Sends everything that waits, and resolves when the attempt is over: at most `timeoutMs` per batch. If Loki is down, the lines stay in the queue and `flush()` still resolves. Call it when the process stops:
 
 ```ts
-process.once("SIGTERM", () => void loki.flush());
+// A SIGTERM listener replaces Node's default exit: exit yourself once the last lines are sent.
+process.once("SIGTERM", async () => {
+  await loki.flush();
+  process.exit(0);
+});
 ```
+
+Node.js exits on `SIGTERM` only while nobody listens to it, so the listener must call `process.exit`. If your app has a server, close it before you exit, so running requests can finish.
+
+Next.js handles `SIGTERM` itself and exits once its requests finish. There, do not call `process.exit`; start the flush and let Next.js exit, as in the [Next.js guide](/logwharf/guides/nextjs/#send-logs-to-loki). A push usually ends long before that, but it is not awaited: lines that were not sent are still on stdout.
 
 ### Behavior
 

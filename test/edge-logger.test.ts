@@ -15,3 +15,16 @@ test("writes the same JSON line on an edge runtime (pino browser build, no windo
   assert.equal(typeof line.time, "number");
   assert.equal(log.mock.calls[0]?.arguments[0], lines[0]);
 });
+
+test("adds the context fields on an edge runtime too", (t) => {
+  t.mock.method(console, "log", () => {});
+  const lines: string[] = [];
+  const logger = createLogger(defineLoggerConfig(), {
+    streams: [{ write: (line) => void lines.push(line) }],
+    context: () => ({ requestId: "r9" }),
+  });
+  logger.error({ msg: "m" });
+  assert.equal(JSON.parse(lines[0] ?? "null").requestId, "r9");
+  logger.child({ requestId: "child" }).error({ msg: "m" });
+  assert.equal(JSON.parse(lines[1] ?? "null").requestId, "child");
+});

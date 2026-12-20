@@ -6,9 +6,17 @@ import type { LoggerConfig, LogStream } from "./types.ts";
 
 export type { Logger };
 
+const omitKeys = (fields: object, taken: object) => Object.fromEntries(Object.entries(fields).filter(([key]) => !(key in taken)));
+
 export interface CreateLoggerOptions {
   /** Server only: extra places every line goes to, next to stdout. */
   streams?: LogStream[];
+  /**
+   * Server and edge: fields added to every line, read when the line is written. Use it for a request id kept in
+   * `AsyncLocalStorage`, or the OpenTelemetry trace id. Fields of the log call and of a child logger win over these.
+   * If it throws, the line is written without them.
+   */
+  context?: () => object | undefined;
 }
 
 /**
@@ -16,9 +24,16 @@ export interface CreateLoggerOptions {
  * Server: JSON lines on stdout and on every `streams` entry.
  * Browser: console, and a copy of each line to `config.clientLogs.path` (a route or a full URL).
  */
-export function createLogger(config: LoggerConfig, { streams = [] }: CreateLoggerOptions = {}): Logger {
+export function createLogger(config: LoggerConfig, { streams = [], context }: CreateLoggerOptions = {}): Logger {
   const { level, service } = config;
   const redact = createLineRedactor(config.redactKeys);
+  const readContext = () => {
+    try {
+      return context?.() ?? {};
+    } catch {
+      return {}; // Logging must never break the app.
+    }
+  };
 
   if (typeof window !== "undefined") {
     return pino({ level, browser: { asObject: true, serialize: true, write: createBrowserWriter(config, redact) } });
@@ -29,7 +44,7 @@ export function createLogger(config: LoggerConfig, { streams = [] }: CreateLogge
     const write = (entry: object) => {
       try {
         const { level: value, time, ...fields } = entry as Record<string, unknown>;
-        const line = redact(safeStringify({ level: pino.levels.labels[Number(value)], time, service, ...fields }));
+        const line = redact(safeStringify({ level: pino.levels.labels[Number(value)], time, service, ...readContext(), ...fields }));
         console.log(line);
         for (const stream of streams) stream.write(line);
       } catch {
@@ -41,7 +56,14 @@ export function createLogger(config: LoggerConfig, { streams = [] }: CreateLogge
 
   const stdout = pino.destination(1);
   return pino(
-    { level, base: { service }, formatters: { level: (label) => ({ level: label }) }, hooks: { streamWrite: redact } },
+    {
+      level,
+      base: { service },
+      formatters: { level: (label) => ({ level: label }) },
+      hooks: { streamWrite: redact },
+      // A key that a child logger also sets would appear twice in the line: the child's binding wins.
+      ...(context ? { mixin: (_fields: object, _level: number, child: Logger) => omitKeys(readContext(), child.bindings()) } : {}),
+    },
     // The logger already filters by level, so the streams take everything.
     streams.length ? pino.multistream([stdout, ...streams].map((stream) => ({ stream, level: "trace" }))) : stdout,
   );

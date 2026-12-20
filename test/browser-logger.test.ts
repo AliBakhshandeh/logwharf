@@ -105,3 +105,25 @@ test("falls back to fetch when the beacon is refused, and swallows a failed fetc
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.deepEqual(unhandled, []);
 });
+
+test("sends the same session id with every line of the page", async () => {
+  logger.error("one");
+  const first = (await sent()).client.sessionId;
+  logger.error("two");
+  assert.equal(typeof first, "string");
+  assert.equal((await sent()).client.sessionId, first);
+});
+
+test("stops sending above the rate limit and reports how many lines it held back", async () => {
+  const limited = createLogger(defineLoggerConfig({ clientLogs: { rateLimit: { limit: 2, windowMs: 50 } } }));
+  for (const n of [1, 2, 3, 4]) limited.error({ msg: `m${n}` });
+  assert.equal(printed.length, 4);
+  assert.equal(beacons.length, 2);
+  assert.equal((await sent()).dropped, undefined);
+
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  limited.error({ msg: "after" });
+  assert.deepEqual([(await sent()).msg, (await sent()).dropped], ["after", 2]);
+  limited.error({ msg: "next" });
+  assert.equal((await sent()).dropped, undefined);
+});

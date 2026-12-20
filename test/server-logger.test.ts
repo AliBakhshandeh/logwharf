@@ -33,3 +33,34 @@ test("accepts circular objects and BigInt", () => {
   logger.error(value);
   assert.equal(last().msg, "c");
 });
+
+test("adds the context fields to every line, after the call's own fields and before redaction", () => {
+  const lines: string[] = [];
+  let requestId = "r1";
+  const logger = createLogger(defineLoggerConfig({ service: "shop" }), {
+    streams: [{ write: (line) => void lines.push(line) }],
+    context: () => ({ requestId, trace_id: "t1", token: "secret" }),
+  });
+  const last = () => JSON.parse(lines.at(-1) ?? "null");
+
+  logger.error({ msg: "a" });
+  assert.deepEqual([last().requestId, last().trace_id, last().token], ["r1", "t1", "[REDACTED]"]);
+  requestId = "r2";
+  logger.error({ msg: "b", trace_id: "own" });
+  assert.deepEqual([last().requestId, last().trace_id], ["r2", "own"]);
+  logger.child({ requestId: "child" }).error({ msg: "c" });
+  assert.equal(lines.at(-1)?.match(/"requestId"/g)?.length, 1);
+  assert.equal(last().requestId, "child");
+});
+
+test("writes the line without the context when the context function throws", () => {
+  const lines: string[] = [];
+  const logger = createLogger(defineLoggerConfig(), {
+    streams: [{ write: (line) => void lines.push(line) }],
+    context: () => {
+      throw new Error("no store");
+    },
+  });
+  logger.error({ msg: "still here" });
+  assert.equal(JSON.parse(lines[0] ?? "null").msg, "still here");
+});
