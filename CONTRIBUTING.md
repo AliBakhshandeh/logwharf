@@ -8,7 +8,7 @@ You need Node 22.18 or newer (the tests run TypeScript directly).
 
 ```sh
 npm ci
-npm run check   # lint, type-check, tests, build
+npm run check   # lint, type-check, tests with coverage, build, package checks
 ```
 
 ## Where things are
@@ -54,6 +54,8 @@ npm run dev     # http://localhost:4321/logwharf/
 npm test
 node --test test/redact.test.ts   # one file
 ```
+
+`npm run test:coverage` runs the tests with coverage. It fails under 95% of lines, 85% of branches or 85% of functions in `src/`, so new code comes with tests.
 
 Import `test/browser-build.ts` first to test against the pino build that browsers get.
 
