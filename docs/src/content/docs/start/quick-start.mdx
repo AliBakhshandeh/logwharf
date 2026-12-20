@@ -74,6 +74,83 @@ You never write a logger file. You configure the package once in each runtime, a
 </Steps>
 
 </TabItem>
+<TabItem label="React Router">
+
+<Steps>
+
+1. **Configure the browser** in `entry.client.tsx`, before `hydrateRoot`.
+
+   ```tsx
+   // app/entry.client.tsx
+   import { startTransition, StrictMode } from "react";
+   import { hydrateRoot } from "react-dom/client";
+   import { HydratedRouter } from "react-router/dom";
+   import { configureLogger } from "logwharf";
+
+   configureLogger({ service: "shop", level: "warn" });
+
+   startTransition(() => {
+     hydrateRoot(
+       document,
+       <StrictMode>
+         <HydratedRouter />
+       </StrictMode>,
+     );
+   });
+   ```
+
+2. **Configure the server** at the top of `entry.server.tsx`.
+
+   ```tsx
+   // app/entry.server.tsx
+   import { configureLogger } from "logwharf";
+
+   configureLogger({ service: "shop", level: "warn" });
+
+   // ... the rest of the file, as `reveal` created it
+   ```
+
+3. **Add the route** that receives browser logs, and add it to `app/routes.ts` as `route("api/client-logs", "routes/api.client-logs.ts")`.
+
+   ```ts
+   // app/routes/api.client-logs.ts
+   import { createClientLogHandler } from "logwharf/server";
+   import type { Route } from "./+types/api.client-logs";
+
+   const handleClientLog = createClientLogHandler();
+
+   export function action({ request }: Route.ActionArgs) {
+     return handleClientLog(request);
+   }
+   ```
+
+4. **Log render errors** from the root `ErrorBoundary`. See [React Router](/logwharf/guides/react-router/).
+
+</Steps>
+
+</TabItem>
+<TabItem label="Preact">
+
+<Steps>
+
+1. **Configure the browser** in the entry file, before `render`.
+
+   ```tsx
+   // src/main.tsx
+   import { render } from "preact";
+   import { configureLogger } from "logwharf";
+   import { App } from "./app.tsx";
+
+   configureLogger({ service: "web", level: "warn", clientLogs: { path: "https://api.example.com/client-logs" } });
+
+   render(<App />, document.getElementById("app")!);
+   ```
+
+2. **Log component errors** with `useErrorBoundary`, and **receive the logs** on your backend. See [Preact](/logwharf/guides/preact/).
+
+</Steps>
+
+</TabItem>
 <TabItem label="Vue">
 
 <Steps>
@@ -92,6 +169,234 @@ You never write a logger file. You configure the package once in each runtime, a
    ```
 
 2. **Log component errors** with `app.config.errorHandler`, and **receive the logs** on your backend. See [Vue](/logwharf/guides/vue/).
+
+</Steps>
+
+</TabItem>
+<TabItem label="Nuxt">
+
+<Steps>
+
+1. **Configure the browser** in a client plugin, and log component errors with the `vue:error` hook.
+
+   ```ts
+   // app/plugins/logwharf.client.ts
+   import { configureLogger, errorToLogContext, logger } from "logwharf";
+
+   export default defineNuxtPlugin((nuxtApp) => {
+     configureLogger({ service: "shop", level: "warn" });
+
+     nuxtApp.hook("vue:error", (error, instance, info) => {
+       logger.error({ msg: "vue error", component: instance?.$options.__name, info, error: errorToLogContext(error) });
+     });
+   });
+   ```
+
+2. **Configure the server** in a Nitro plugin.
+
+   ```ts
+   // server/plugins/logwharf.ts
+   import { configureLogger } from "logwharf";
+
+   export default defineNitroPlugin(() => {
+     configureLogger({ service: "shop", level: "warn" });
+   });
+   ```
+
+3. **Add the route** that receives browser logs. See [Nuxt](/logwharf/guides/nuxt/).
+
+   ```ts
+   // server/api/client-logs.post.ts
+   import { createClientLogHandler } from "logwharf/server";
+
+   const handler = createClientLogHandler();
+
+   export default defineEventHandler((event) => handler(toWebRequest(event)));
+   ```
+
+</Steps>
+
+</TabItem>
+<TabItem label="Svelte">
+
+<Steps>
+
+1. **Configure the browser** in the entry file, before `mount`.
+
+   ```ts
+   // src/main.ts
+   import { mount } from "svelte";
+   import { configureLogger } from "logwharf";
+   import App from "./App.svelte";
+
+   configureLogger({ service: "web", level: "warn", clientLogs: { path: "https://api.example.com/client-logs" } });
+
+   mount(App, { target: document.getElementById("app")! });
+   ```
+
+2. **Log component errors** with `<svelte:boundary onerror>` and the `window` listeners, and **receive the logs** on your backend. See [Svelte](/logwharf/guides/svelte/).
+
+</Steps>
+
+</TabItem>
+<TabItem label="SvelteKit">
+
+<Steps>
+
+1. **Configure the browser** in the client `init` hook.
+
+   ```ts
+   // src/hooks.client.ts
+   import type { ClientInit } from "@sveltejs/kit/hooks";
+   import { configureLogger } from "logwharf";
+
+   export const init: ClientInit = () => {
+     configureLogger({ service: "shop", level: "warn" });
+   };
+   ```
+
+2. **Configure the server** in the server `init` hook.
+
+   ```ts
+   // src/hooks.server.ts
+   import type { ServerInit } from "@sveltejs/kit/hooks";
+   import { configureLogger } from "logwharf";
+
+   export const init: ServerInit = () => {
+     configureLogger({ service: "shop", level: "warn" });
+   };
+   ```
+
+3. **Add the route** that receives browser logs.
+
+   ```ts
+   // src/routes/api/client-logs/+server.ts
+   import { createClientLogHandler } from "logwharf/server";
+   import type { RequestHandler } from "./$types";
+
+   const handleClientLog = createClientLogHandler();
+
+   export const POST: RequestHandler = ({ request }) => handleClientLog(request);
+   ```
+
+4. **Log uncaught errors** with `handleError` in both hooks. See [SvelteKit](/logwharf/guides/sveltekit/).
+
+</Steps>
+
+</TabItem>
+<TabItem label="Angular">
+
+<Steps>
+
+1. **Configure the browser** in `main.ts`, before `bootstrapApplication`.
+
+   ```ts
+   // src/main.ts
+   import { bootstrapApplication } from "@angular/platform-browser";
+   import { configureLogger } from "logwharf";
+   import { App } from "./app/app";
+   import { appConfig } from "./app/app.config";
+
+   configureLogger({ service: "web", level: "warn", clientLogs: { path: "https://api.example.com/client-logs" } });
+
+   bootstrapApplication(App, appConfig).catch((err) => console.error(err));
+   ```
+
+2. **Log uncaught errors** with a custom `ErrorHandler` and `provideBrowserGlobalErrorListeners()`, and **receive the logs** on your backend or in the Angular SSR server. See [Angular](/logwharf/guides/angular/).
+
+</Steps>
+
+</TabItem>
+<TabItem label="Solid">
+
+<Steps>
+
+1. **Configure the browser** in the entry file, before `render`.
+
+   ```tsx
+   // src/index.tsx
+   import { render } from "@solidjs/web";
+   import { configureLogger } from "logwharf";
+   import App from "./App.tsx";
+
+   configureLogger({ service: "web", level: "warn", clientLogs: { path: "https://api.example.com/client-logs" } });
+
+   render(() => <App />, document.getElementById("root")!);
+   ```
+
+2. **Log component errors** with `<Errored>` and the `window` listeners, and **receive the logs** on your backend. See [Solid](/logwharf/guides/solid/).
+
+</Steps>
+
+</TabItem>
+<TabItem label="Astro">
+
+<Steps>
+
+1. **Add an adapter**, such as `@astrojs/node`, so the site can serve the route.
+
+2. **Configure the browser** in a module that browser code imports `logger` from.
+
+   ```ts
+   // src/lib/logger.ts
+   import { configureLogger } from "logwharf";
+
+   // Server code imports this file too when it renders islands: configure the browser only.
+   if (!import.meta.env.SSR) configureLogger({ service: "shop", level: "warn" });
+
+   export { logger } from "logwharf";
+   ```
+
+3. **Configure the server** in the middleware.
+
+   ```ts
+   // src/middleware.ts
+   import { defineMiddleware } from "astro:middleware";
+   import { configureLogger } from "logwharf";
+
+   configureLogger({ service: "shop", level: "warn" });
+
+   export const onRequest = defineMiddleware((_context, next) => next());
+   ```
+
+4. **Add the route** that receives browser logs. See [Astro](/logwharf/guides/astro/).
+
+   ```ts
+   // src/pages/api/client-logs.ts
+   import type { APIRoute } from "astro";
+   import { createClientLogHandler } from "logwharf/server";
+
+   export const prerender = false;
+
+   const handler = createClientLogHandler();
+
+   export const POST: APIRoute = ({ request }) => handler(request);
+   ```
+
+</Steps>
+
+</TabItem>
+<TabItem label="Plain JavaScript">
+
+<Steps>
+
+1. **Configure the browser** at the top of the entry file, and log uncaught errors with two `window` listeners.
+
+   ```js
+   // src/main.js
+   import { configureLogger, errorToLogContext, logger } from "logwharf";
+
+   configureLogger({ service: "web", level: "warn", clientLogs: { path: "https://api.example.com/client-logs" } });
+
+   window.addEventListener("error", (event) => {
+     logger.error({ msg: "uncaught error", error: errorToLogContext(event.error) });
+   });
+   window.addEventListener("unhandledrejection", (event) => {
+     logger.error({ msg: "unhandled promise rejection", error: errorToLogContext(event.reason) });
+   });
+   ```
+
+2. **Receive the logs** on your backend. See [JavaScript without a framework](/logwharf/guides/vanilla-js/).
 
 </Steps>
 
