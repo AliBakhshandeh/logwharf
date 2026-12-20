@@ -68,4 +68,18 @@ LOKI_URL=http://localhost:3100 npm test
 
 ## Pull requests
 
-Keep one topic per pull request and make sure `npm run check` passes. `main` accepts changes only through pull requests, and a pull request can be merged only when CI passes. Versions follow [semver](https://semver.org); maintainers change the version when they release.
+Keep one topic per pull request and make sure `npm run check` passes. `main` accepts changes only through pull requests, and a pull request can be merged only when CI passes. Versions follow [semver](https://semver.org).
+
+## Releasing
+
+Maintainers release in two steps:
+
+1. A pull request sets the new `version` in `package.json` (and `package-lock.json`), and moves the `Unreleased` entries of `CHANGELOG.md` under that version with the date.
+2. After it is merged, push a tag for that version on `main`:
+
+   ```sh
+   git switch main && git pull --ff-only
+   git tag v0.1.2 && git push origin v0.1.2
+   ```
+
+The [Release workflow](.github/workflows/release.yml) checks that the tag is on `main` and matches `package.json`, runs `npm run check`, and publishes to npm with [trusted publishing](https://docs.npmjs.com/trusted-publishers): no npm token, and npm shows where the package was built. Nobody publishes from their own machine.
