@@ -34,7 +34,11 @@ const loki = createLokiStream({
 });
 
 configureLogger({ service: "shop", level: "warn" }, { streams: [loki] });
-process.once("SIGTERM", () => void loki.flush());
+// A SIGTERM listener replaces Node's default exit: exit yourself once the last lines are sent.
+process.once("SIGTERM", async () => {
+  await loki.flush();
+  process.exit(0);
+});
 ```
 
 In Next.js this goes in `instrumentation.ts`; see [Next.js](/logwharf/guides/nextjs/#send-logs-to-loki).
@@ -74,7 +78,7 @@ createLokiStream({
 | Loki down or `429`/`5xx` | the batch goes back to the queue and is retried; the wait doubles each time, up to 30 s |
 | Other `4xx` | the batch is dropped, so one bad batch cannot block the rest; `onError` says why |
 | Queue full | above `maxQueue` (10,000) lines the oldest are dropped; `onError` reports how many, once per push |
-| Process exit | the timer never keeps the process alive; call `flush()` on shutdown |
+| Process exit | the timer never keeps the process alive; call `flush()` on shutdown, see [`flush()`](/logwharf/reference/loki/#flush) |
 
 Every option is in [the Loki reference](/logwharf/reference/loki/).
 

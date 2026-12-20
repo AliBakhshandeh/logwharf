@@ -3,7 +3,7 @@ import type { Logger } from "../logger.ts";
 import { getLoggerConfig, logger as sharedLogger } from "../global.ts";
 import { sanitizeClientLog } from "../sanitize.ts";
 import type { ClientLogLimits, LoggerConfig, LogLevel } from "../types.ts";
-import { createRateLimiter, type RateLimiter } from "./rate-limit.ts";
+import { createRateLimiter, type RateLimiter } from "../rate-limit.ts";
 
 const LEVELS: readonly LogLevel[] = ["trace", "debug", "info", "warn", "error", "fatal"];
 

@@ -19,6 +19,7 @@ configureLogger({
     path: "/api/client-logs",
     limits: { maxBodyBytes: 8192 },
     rateLimit: { limit: 60, windowMs: 60_000 },
+    captureErrors: false,
   },
 });
 ```
@@ -36,6 +37,7 @@ The package reads no environment variable. Read them yourself and pass the value
 | [`clientLogs.path`](#clientlogspath) | `string` | `"/api/client-logs"` |
 | [`clientLogs.limits`](/logwharf/configuration/client-limits/#size-limits) | object | see [Browser log limits](/logwharf/configuration/client-limits/) |
 | [`clientLogs.rateLimit`](/logwharf/configuration/client-limits/#rate-limit) | `{ limit, windowMs }` | `{ limit: 60, windowMs: 60000 }` |
+| [`clientLogs.captureErrors`](#clientlogscaptureerrors) | `boolean` | `false` |
 
 ## `service`
 
@@ -78,6 +80,25 @@ Where the browser sends its lines:
 - **A full URL**, such as `https://api.example.com/logs`: used as it is. Sent with `fetch`, without cookies; that server must allow your site with CORS.
 
 On the server, `clientLogs` also gives the route its limits. Set the same values on both sides.
+
+## `clientLogs.captureErrors`
+
+Browser only. When it is `true`, the shared `logger` also logs what the app did not catch:
+
+| Event | `msg` | Fields |
+|---|---|---|
+| an uncaught error (`window` `error` event) | `Uncaught error` | `uncaught: "error"`, `error`, and `location: { file, line, column }` when the browser knows it |
+| a rejected promise nobody handled (`unhandledrejection`) | `Unhandled promise rejection` | `uncaught: "promise"`, `error` |
+
+`error` has the same fields as [`errorToLogContext`](/logwharf/reference/logwharf/#errortologcontext). The lines are written at level `error`, so a `level` of `fatal` hides them.
+
+```ts
+configureLogger({ level: "warn", clientLogs: { captureErrors: true } });
+```
+
+It is off by default: the app may already report these errors with another tool, and an error loop would fill the log. When it is on, the [rate limit](/logwharf/configuration/client-limits/#rate-limit) bounds that loop in the browser.
+
+It works through `configureLogger` and `LogwharfProvider` only, not with a logger from `createLogger`. A later `configureLogger` with `captureErrors: false` stops it. An error of a script from another origin has no details unless that script is loaded with `crossorigin`; it is logged as `Script error.`.
 
 ## `defineLoggerConfig`
 

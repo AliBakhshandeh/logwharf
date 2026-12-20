@@ -17,6 +17,7 @@ export const DEFAULT_LOGGER_CONFIG: LoggerConfig = {
       maxDepth: 4,
     },
     rateLimit: { limit: 60, windowMs: 60_000 },
+    captureErrors: false,
   },
 };
 
@@ -32,6 +33,7 @@ export function defineLoggerConfig(input: LoggerConfigInput = {}): LoggerConfig 
       path: input.clientLogs?.path ?? d.clientLogs.path,
       limits: { ...d.clientLogs.limits, ...input.clientLogs?.limits },
       rateLimit: { ...d.clientLogs.rateLimit, ...input.clientLogs?.rateLimit },
+      captureErrors: input.clientLogs?.captureErrors ?? d.clientLogs.captureErrors,
     },
   };
 }

@@ -4,6 +4,17 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Added
+
+- `clientLogs.captureErrors`: when it is `true`, the browser logs uncaught errors and unhandled promise rejections through the shared `logger`. Off by default.
+- The browser stops sending above `clientLogs.rateLimit`, the same limit the route enforces, and still prints those lines to the console. The next line it sends carries `dropped`, the number it held back.
+- Every browser line has `client.sessionId`, a random id of the browser tab, so the lines of one tab can be found together.
+- `context` option of `configureLogger` and `createLogger`: a function whose fields are added to every server and edge line, such as a request id from `AsyncLocalStorage` or the OpenTelemetry trace id.
+
+### Fixed
+
+- The docs' Loki shutdown example no longer keeps a plain Node.js process from exiting on `SIGTERM`.
+
 ## 0.1.1 - 2026-12-20
 
 ### Fixed

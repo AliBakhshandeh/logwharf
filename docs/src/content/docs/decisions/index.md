@@ -15,6 +15,7 @@ Each file records one decision that is not obvious from the code: what was there
 | [0003](/logwharf/decisions/0003-browser-logs-go-through-the-app/) | Browser logs go through a route of the app |
 | [0004](/logwharf/decisions/0004-lint-with-biome/) | Lint with Biome, and block merges that fail CI |
 | [0005](/logwharf/decisions/0005-package-shape-coverage-dependabot/) | Check the package shape and coverage, and update dependencies with Dependabot |
+| [0006](/logwharf/decisions/0006-uncaught-errors-and-context/) | Capture uncaught browser errors only on request, limit the browser, and add context with a function |
 
 ## Template
 

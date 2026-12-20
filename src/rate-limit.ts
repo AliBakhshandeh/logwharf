@@ -4,8 +4,8 @@ export interface RateLimiter {
 }
 
 /**
- * Fixed-window limiter in memory. It is per server instance (each pod counts on its own),
- * which is enough to stop one browser from flooding the log.
+ * Fixed-window limiter in memory. On the server it is per instance (each pod counts on its own),
+ * which is enough to stop one browser from flooding the log. The browser uses it too, before sending.
  */
 export function createRateLimiter({
   limit,

@@ -251,6 +251,7 @@ export async function register() {
   });
 
   configureLogger({ service: "shop", level: "warn" }, { streams: [loki] });
+  // Next.js exits by itself after SIGTERM, once its requests finish; this sends the last batch meanwhile.
   process.once("SIGTERM", () => void loki.flush());
 }
 ```
@@ -295,7 +296,8 @@ Then open <http://localhost:3001/d/app-logs>.
 | `redactKeys` | `[]` | extra keys to redact, on top of the [built-in list](https://alibakhshandeh.github.io/logwharf/security/redaction/#built-in-keys) |
 | `clientLogs.path` | `"/api/client-logs"` | where the browser sends its logs: a route of your app, or a full URL |
 | `clientLogs.limits` | [see the docs](https://alibakhshandeh.github.io/logwharf/configuration/client-limits/) | size limits of a browser line |
-| `clientLogs.rateLimit` | 60 per minute | per client and server instance |
+| `clientLogs.rateLimit` | 60 per minute | per client and server instance; the browser stops sending above it too |
+| `clientLogs.captureErrors` | `false` | browser: log uncaught errors and unhandled promise rejections |
 
 Every option with its type and default is in **[the configuration docs](https://alibakhshandeh.github.io/logwharf/configuration/options/)**.
 
@@ -344,7 +346,7 @@ Every option, limit and default, guides for each framework, and the reasons behi
 
 ## Contributing
 
-Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains the setup, where things are and the rules. Report a security problem [privately](SECURITY.md), not in an issue.
+Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains the setup, where things are and the rules. Report a security problem [privately](SECURITY.md), not in an issue. Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## License
 

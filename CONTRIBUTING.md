@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping. For a bug or a small fix, open a pull request directly. For a new feature, open an issue first so we can agree on it before you spend time.
+Thanks for helping. For a bug or a small fix, open a pull request directly. For a new feature, open an issue first so we can agree on it before you spend time. Please follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Setup
 

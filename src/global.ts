@@ -1,8 +1,9 @@
 import { defineLoggerConfig } from "./config.ts";
+import { errorToLogContext } from "./fields.ts";
 import { createLogger, type CreateLoggerOptions, type Logger } from "./logger.ts";
 import type { LoggerConfig, LoggerConfigInput } from "./types.ts";
 
-type State = { config: LoggerConfig; options: CreateLoggerOptions; instance?: Logger };
+type State = { config: LoggerConfig; options: CreateLoggerOptions; instance?: Logger; capturing?: boolean };
 
 // On globalThis, not in this module: a bundler may load this package more than once (Next.js does,
 // once per server layer), and every copy must see the same configuration.
@@ -24,7 +25,27 @@ export function configureLogger(input: LoggerConfigInput = {}, options: CreateLo
   current.config = defineLoggerConfig(input);
   current.options = options;
   current.instance = undefined;
+  if (current.config.clientLogs.captureErrors) captureBrowserErrors(current);
   return current.config;
+}
+
+/**
+ * Listens once per page. Each event reads the current config, so a later `configureLogger` with
+ * `captureErrors: false` stops the capture. The browser rate limit bounds an error loop.
+ */
+function captureBrowserErrors(current: State) {
+  if (current.capturing || typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+  current.capturing = true;
+
+  window.addEventListener("error", (event: ErrorEvent) => {
+    if (!state().config.clientLogs.captureErrors) return;
+    const location = event.filename ? { file: event.filename, line: event.lineno, column: event.colno } : undefined;
+    logger.error({ uncaught: "error", error: errorToLogContext(event.error ?? event.message), location }, "Uncaught error");
+  });
+  window.addEventListener("unhandledrejection", (event: PromiseRejectionEvent) => {
+    if (!state().config.clientLogs.captureErrors) return;
+    logger.error({ uncaught: "promise", error: errorToLogContext(event.reason) }, "Unhandled promise rejection");
+  });
 }
 
 /** The configuration of the shared `logger`: the defaults until `configureLogger` is called. */
