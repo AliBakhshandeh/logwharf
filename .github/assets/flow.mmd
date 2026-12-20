@@ -1,0 +1,8 @@
+flowchart LR
+    B["Browser<br/><code>logger.error()</code>"] -- "sendBeacon" --> R["Your route<br/><code>createClientLogHandler</code>"]
+    S["Server code<br/><code>logger.error()</code>"] --> P
+    R -- "bounded and rate limited" --> P["logger<br/>+ redaction"]
+    P --> O["stdout<br/>JSON lines"]
+    P -. "optional" .-> L[("Loki")]
+    O -. "or a collector" .-> L
+    L --> G["Grafana"]

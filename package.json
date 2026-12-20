@@ -1,6 +1,6 @@
 {
   "name": "logwharf",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "One logger for server and browser: browser logs reach the server log, secrets are redacted, and everything can go to Grafana Loki.",
   "keywords": [
     "logger",
@@ -16,7 +16,7 @@
     "type": "git",
     "url": "git+https://github.com/AliBakhshandeh/logwharf.git"
   },
-  "homepage": "https://github.com/AliBakhshandeh/logwharf#readme",
+  "homepage": "https://alibakhshandeh.github.io/logwharf/",
   "bugs": "https://github.com/AliBakhshandeh/logwharf/issues",
   "type": "module",
   "sideEffects": false,

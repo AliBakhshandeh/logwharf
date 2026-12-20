@@ -107,16 +107,10 @@ Requires Node 22 or newer. The package is ESM; CommonJS code can `require` it fr
 
 ## How it works
 
-```mermaid
-flowchart LR
-    B["Browser<br/><code>logger.error()</code>"] -- "sendBeacon" --> R["Your route<br/><code>createClientLogHandler</code>"]
-    S["Server code<br/><code>logger.error()</code>"] --> P
-    R -- "bounded and rate limited" --> P["logger<br/>+ redaction"]
-    P --> O["stdout<br/>JSON lines"]
-    P -. "optional" .-> L[("Loki")]
-    O -. "or a collector" .-> L
-    L --> G["Grafana"]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/AliBakhshandeh/logwharf/main/.github/assets/flow-dark.svg">
+  <img src="https://raw.githubusercontent.com/AliBakhshandeh/logwharf/main/.github/assets/flow-light.svg" alt="Browser logger.error() is sent with sendBeacon to your route, createClientLogHandler. It and server code logger.error() reach the logger, which redacts and writes JSON lines to stdout. Loki receives the lines directly or through a collector, and Grafana reads Loki.">
+</picture>
 
 - **Server:** one JSON line per call on stdout, plus any extra stream you add, such as Loki.
 - **Browser:** the line is printed to the console and sent to your route. `error` and `fatal` use `console.warn`, so they do not open the error overlay of a dev server.
