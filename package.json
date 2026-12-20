@@ -12,6 +12,12 @@
     "nextjs"
   ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AliBakhshandeh/logwharf.git"
+  },
+  "homepage": "https://github.com/AliBakhshandeh/logwharf#readme",
+  "bugs": "https://github.com/AliBakhshandeh/logwharf/issues",
   "type": "module",
   "sideEffects": false,
   "engines": {
