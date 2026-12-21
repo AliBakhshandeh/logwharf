@@ -1,3 +1,4 @@
+import { createBatcher, postJson, reporter } from "./batch.ts";
 import type { LogStream } from "./types.ts";
 
 export interface LokiOptions {
@@ -27,8 +28,6 @@ export interface LokiStream extends LogStream {
 
 type Entry = { level: string; timestamp: string; line: string };
 
-const MAX_BACKOFF_MS = 30_000;
-
 /** Batches log lines and pushes them to the Loki HTTP API. It never throws into the caller. */
 export function createLokiStream({
   url,
@@ -45,90 +44,27 @@ export function createLokiStream({
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (auth) headers.Authorization = `Basic ${Buffer.from(`${auth.username}:${auth.password}`).toString("base64")}`;
   if (tenantId) headers["X-Scope-OrgID"] = tenantId;
-
-  let queue: Entry[] = [];
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let sending: Promise<void> | undefined;
-  let failures = 0;
+  const report = reporter(onError);
   let sequence = 0;
-  let dropped = 0;
 
-  const report = (message: string) => {
-    try {
-      onError(new Error(message));
-    } catch {
-      // Logging must never break the app.
-    }
-  };
-
-  function trim() {
-    const extra = queue.length - maxQueue;
-    if (extra <= 0) return;
-    queue = queue.slice(extra);
-    dropped += extra; // reported once per push, not once per line
-  }
-
-  function schedule() {
-    if (timer || sending) return;
-    timer = setTimeout(() => {
-      timer = undefined;
-      void drain();
-    }, Math.min(intervalMs * 2 ** failures, MAX_BACKOFF_MS));
-    (timer as { unref?: () => void }).unref?.(); // never keep the process alive for logs
-  }
-
-  /** False when the batch is worth sending again. */
-  async function push(batch: Entry[]): Promise<boolean> {
-    const streams = new Map<string, [string, string][]>();
-    for (const { level, timestamp, line } of batch) {
-      const values = streams.get(level) ?? [];
-      values.push([timestamp, line]);
-      streams.set(level, values);
-    }
-    const body = JSON.stringify({
-      streams: [...streams].map(([level, values]) => ({ stream: { ...labels, level }, values })),
-    });
-
-    try {
-      const response = await fetch(endpoint, { method: "POST", headers, body, signal: AbortSignal.timeout(timeoutMs) });
-      const detail = (await response.text()).slice(0, 300);
-      if (response.ok) return true;
-      const retry = response.status === 429 || response.status >= 500;
-      report(`push failed with ${response.status}, ${retry ? "will retry" : `dropped ${batch.length} log line(s)`}: ${detail}`);
-      return !retry;
-    } catch (error) {
-      report(`push failed, will retry: ${error instanceof Error ? error.message : String(error)}`);
-      return false;
-    }
-  }
-
-  async function sendAll() {
-    if (dropped) {
-      report(`queue is full, dropped ${dropped} log line(s)`);
-      dropped = 0;
-    }
-    while (queue.length) {
-      const batch = queue.splice(0, batchSize);
-      if (await push(batch)) {
-        failures = 0;
-        continue;
+  const batcher = createBatcher<Entry>({
+    batchSize,
+    intervalMs,
+    maxQueue,
+    report,
+    push(batch) {
+      const streams = new Map<string, [string, string][]>();
+      for (const { level, timestamp, line } of batch) {
+        const values = streams.get(level) ?? [];
+        values.push([timestamp, line]);
+        streams.set(level, values);
       }
-      failures += 1;
-      queue = [...batch, ...queue];
-      trim();
-      return;
-    }
-  }
-
-  function drain(): Promise<void> {
-    clearTimeout(timer);
-    timer = undefined;
-    sending ??= sendAll().finally(() => {
-      sending = undefined;
-      if (queue.length) schedule();
-    });
-    return sending;
-  }
+      const body = JSON.stringify({
+        streams: [...streams].map(([level, values]) => ({ stream: { ...labels, level }, values })),
+      });
+      return postJson(endpoint, headers, body, { timeoutMs, count: batch.length, report });
+    },
+  });
 
   return {
     write(raw) {
@@ -144,12 +80,8 @@ export function createLokiStream({
       }
       // Loki takes nanoseconds and drops equal lines with an equal time, so a counter fills the digits below the millisecond.
       sequence = (sequence + 1) % 1_000_000;
-      queue.push({ level, timestamp: `${time}${String(sequence).padStart(6, "0")}`, line });
-      trim();
-
-      if (queue.length >= batchSize && failures === 0) void drain();
-      else schedule();
+      batcher.add({ level, timestamp: `${time}${String(sequence).padStart(6, "0")}`, line });
     },
-    flush: drain,
+    flush: batcher.flush,
   };
 }

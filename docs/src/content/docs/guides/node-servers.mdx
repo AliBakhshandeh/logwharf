@@ -60,6 +60,20 @@ createServer(async (req, res) => {
 
 Express, Fastify and Koa work the same way: build a `Request` from their request, then send the `Response` status and body back.
 
+## Log every request
+
+[`logwharf/node`](/logwharf/reference/node/#log-every-request) writes one line per request, with its status and duration, and gives every line of the request its `requestId`:
+
+```ts
+import { configureLogger } from "logwharf";
+import { logRequests, requestContext } from "logwharf/node";
+
+configureLogger({ service: "api", level: "info" }, { context: requestContext });
+export default { fetch: logRequests(app.fetch) }; // Hono
+```
+
+With Express or a plain `http` server, use `app.use(requestLogMiddleware())` instead. To see browser stacks in your source instead of the minified bundle, see [Source maps](/logwharf/reference/node/#source-maps).
+
 ## Responses
 
 | Status | When | Logged? |

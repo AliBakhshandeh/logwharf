@@ -183,3 +183,25 @@ test("with breadcrumbs, sends the last lines before an error, and keeps lines be
   withCrumbs.fatal({ msg: "down" });
   assert.equal((await sent()).breadcrumbs[0].password, "[REDACTED]");
 });
+
+test("sends every repeat by default", () => {
+  const plain = createLogger(defineLoggerConfig());
+  for (let i = 0; i < 3; i += 1) plain.error({ msg: "boom" });
+  assert.equal(beacons.length, 3);
+});
+
+test("with dedupe, sends a repeated line once per window, then how many repeats it stood for", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000 });
+  const deduped = createLogger(defineLoggerConfig({ clientLogs: { dedupe: true, rateLimit: { windowMs: 10_000 } } }));
+  for (let i = 0; i < 4; i += 1) deduped.error({ msg: "boom", error: { message: "x" } });
+  deduped.error({ msg: "boom", error: { message: "other" } });
+  assert.equal(beacons.length, 2);
+  assert.equal(printed.length, 5);
+
+  t.mock.timers.tick(10_000);
+  deduped.error({ msg: "boom", error: { message: "x" } });
+  const body = await sent();
+  assert.deepEqual([beacons.length, body.repeated], [3, 3]);
+  deduped.error({ msg: "boom", error: { message: "x" } });
+  assert.equal(beacons.length, 3);
+});

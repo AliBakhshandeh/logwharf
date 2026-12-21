@@ -1,0 +1,111 @@
+import { createBatcher, postJson, reporter } from "./batch.ts";
+import type { LogStream } from "./types.ts";
+
+export interface OtlpOptions {
+  /** The OTLP/HTTP endpoint, such as `http://otel-collector:4318`. `/v1/logs` is added unless the URL ends with it. */
+  url: string;
+  /** Such as `{ Authorization: "Bearer …" }` for a hosted backend. Server only. */
+  headers?: Record<string, string>;
+  /** Resource attributes of every line, such as `{ "service.name": "shop", "deployment.environment": "production" }`. */
+  resource: Record<string, string>;
+  /** Lines per request. */
+  batchSize?: number;
+  /** Longest time a line waits before it is sent. */
+  intervalMs?: number;
+  /** Lines kept in memory while the endpoint is unreachable. Above it the oldest are dropped. */
+  maxQueue?: number;
+  timeoutMs?: number;
+  /** Called when a push fails or lines are dropped. Do not log through the same logger here. Default: `console.error`. */
+  onError?: (error: Error) => void;
+}
+
+export interface OtlpStream extends LogStream {
+  /** Sends what is waiting. Call it before the process exits. */
+  flush(): Promise<void>;
+}
+
+type AnyValue =
+  | { stringValue: string }
+  | { boolValue: boolean }
+  | { intValue: string }
+  | { doubleValue: number }
+  | { arrayValue: { values: AnyValue[] } }
+  | { kvlistValue: { values: KeyValue[] } };
+type KeyValue = { key: string; value: AnyValue };
+type LogRecord = Record<string, unknown>;
+
+// OpenTelemetry severity numbers: the first of each range.
+const SEVERITY: Record<string, number> = { trace: 1, debug: 5, info: 9, warn: 13, error: 17, fatal: 21 };
+const HEX_TRACE = /^[0-9a-f]{32}$/;
+const HEX_SPAN = /^[0-9a-f]{16}$/;
+
+function toAnyValue(value: unknown, depth = 0): AnyValue {
+  if (typeof value === "string") return { stringValue: value };
+  if (typeof value === "boolean") return { boolValue: value };
+  if (typeof value === "number") return Number.isInteger(value) ? { intValue: String(value) } : { doubleValue: value };
+  if (Array.isArray(value) && depth < 8) return { arrayValue: { values: value.map((item) => toAnyValue(item, depth + 1)) } };
+  if (value && typeof value === "object" && depth < 8) return { kvlistValue: { values: toKeyValues(value, depth + 1) } };
+  return { stringValue: value === null || value === undefined ? "" : JSON.stringify(value) };
+}
+
+const toKeyValues = (fields: object, depth = 0): KeyValue[] =>
+  Object.entries(fields).map(([key, value]) => ({ key, value: toAnyValue(value, depth) }));
+
+/** A JSON line of the logger as an OTLP log record. `trace_id` / `traceId` and `span_id` / `spanId` link it to its trace. */
+function toLogRecord(line: string): LogRecord {
+  let fields: Record<string, unknown>;
+  try {
+    fields = JSON.parse(line) as Record<string, unknown>;
+  } catch {
+    return { timeUnixNano: `${Date.now()}000000`, body: { stringValue: line } };
+  }
+  const { level, time, msg, trace_id, traceId, span_id, spanId, ...rest } = fields;
+  const trace = String(trace_id ?? traceId ?? "");
+  const span = String(span_id ?? spanId ?? "");
+  const severityText = typeof level === "string" ? level : "info";
+  return {
+    timeUnixNano: `${typeof time === "number" ? time : Date.now()}000000`,
+    severityNumber: SEVERITY[severityText] ?? 0,
+    severityText,
+    body: { stringValue: typeof msg === "string" ? msg : "" },
+    attributes: toKeyValues(rest),
+    ...(HEX_TRACE.test(trace) ? { traceId: trace } : {}),
+    ...(HEX_SPAN.test(span) ? { spanId: span } : {}),
+  };
+}
+
+/** Batches log lines and sends them as OTLP/HTTP JSON, to an OpenTelemetry Collector or any backend that takes OTLP. */
+export function createOtlpStream({
+  url,
+  headers = {},
+  resource,
+  batchSize = 500,
+  intervalMs = 2_000,
+  maxQueue = 10_000,
+  timeoutMs = 10_000,
+  onError = (error) => console.error("[otlp]", error.message),
+}: OtlpOptions): OtlpStream {
+  const base = url.replace(/\/$/, "");
+  const endpoint = base.endsWith("/v1/logs") ? base : `${base}/v1/logs`;
+  const allHeaders = { "Content-Type": "application/json", ...headers };
+  const resourceAttributes = toKeyValues(resource);
+  const report = reporter(onError);
+
+  const batcher = createBatcher<LogRecord>({
+    batchSize,
+    intervalMs,
+    maxQueue,
+    report,
+    push(batch) {
+      const body = JSON.stringify({
+        resourceLogs: [{ resource: { attributes: resourceAttributes }, scopeLogs: [{ scope: { name: "logwharf" }, logRecords: batch }] }],
+      });
+      return postJson(endpoint, allHeaders, body, { timeoutMs, count: batch.length, report });
+    },
+  });
+
+  return {
+    write: (line) => batcher.add(toLogRecord(line.trimEnd())),
+    flush: batcher.flush,
+  };
+}

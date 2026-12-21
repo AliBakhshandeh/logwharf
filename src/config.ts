@@ -22,6 +22,7 @@ export const DEFAULT_LOGGER_CONFIG: LoggerConfig = {
     offlineQueue: 20,
     sampleRates: {},
     breadcrumbs: 0,
+    dedupe: false,
   },
 };
 
@@ -42,6 +43,7 @@ export function defineLoggerConfig(input: LoggerConfigInput = {}): LoggerConfig 
       offlineQueue: input.clientLogs?.offlineQueue ?? d.clientLogs.offlineQueue,
       sampleRates: { ...d.clientLogs.sampleRates, ...input.clientLogs?.sampleRates },
       breadcrumbs: input.clientLogs?.breadcrumbs ?? d.clientLogs.breadcrumbs,
+      dedupe: input.clientLogs?.dedupe ?? d.clientLogs.dedupe,
     },
   };
 }

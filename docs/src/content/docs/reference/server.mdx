@@ -18,6 +18,7 @@ interface ClientLogHandlerOptions {
   logger?: Pick<Logger, LogLevel>;
   config?: LoggerConfig;
   getClientKey?: (request: Request) => string;
+  mapStack?: (stack: string) => string;
 }
 ```
 
@@ -26,17 +27,20 @@ Returns a route handler that writes browser lines to the server log.
 | Option | Default | Meaning |
 |---|---|---|
 | `logger` | the shared `logger` | where accepted lines are written |
-| `config` | the shared config, read at the first request | gives `clientLogs.limits` and `clientLogs.rateLimit` |
+| `config` | the shared config, read at the first request | gives `clientLogs.limits`, `clientLogs.rateLimit` and `clientLogs.allowedOrigins` |
 | `getClientKey` | last `x-forwarded-for` entry, then `x-real-ip`, then `"unknown"` | identifies the client for the rate limit; see [Who is a client](/logwharf/configuration/client-limits/#who-is-a-client) |
+| `mapStack` | none | rewrites each `stack` of a line, such as `error.stack` and those of its `cause` chain, before it is written. [`createStackMapper`](/logwharf/reference/node/#source-maps) puts your source positions in place of the minified ones. If it throws, the stack stays as it is |
 
 For each request it:
 
-1. counts the request against the rate limit, and answers `429` above it,
-2. reads the body as a stream, and answers `413` as soon as it passes `maxBodyBytes`,
-3. parses it, and answers `400` unless it is a JSON object,
-4. bounds it with the [size limits](/logwharf/configuration/client-limits/#size-limits) and drops the [reserved fields](/logwharf/security/public-route/#fields-a-browser-cannot-set),
-5. writes it at its `level` (`info` when the level is unknown), with `msg` prefixed by `[client] `, `source: "browser"`, and `client.userAgent` and `client.device` taken from the request when missing,
-6. answers `200` with `{"ok": true}`.
+1. answers `403` to a page whose `Origin` is not in [`allowedOrigins`](/logwharf/configuration/options/#clientlogsallowedorigins),
+2. counts the request against the rate limit, and answers `429` above it,
+3. reads the body as a stream, and answers `413` as soon as it passes `maxBodyBytes`,
+4. parses it, and answers `400` unless it is a JSON object,
+5. bounds it with the [size limits](/logwharf/configuration/client-limits/#size-limits) and drops the [reserved fields](/logwharf/security/public-route/#fields-a-browser-cannot-set),
+6. applies `mapStack` to its stacks, if you gave one,
+7. writes it at its `level` (`info` when the level is unknown), with `msg` prefixed by `[client] `, `source: "browser"`, and `client.userAgent` and `client.device` taken from the request when missing,
+8. answers `200` with `{"ok": true}`.
 
 Lines it refuses are not logged.
 

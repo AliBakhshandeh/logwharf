@@ -15,6 +15,26 @@ npm install logwharf
 
 logwharf needs **Node.js 22 or newer**. It is an ES module; CommonJS code can `require` it from Node.js 22.12. The React provider needs React 18 or newer.
 
+### Stay up to date
+
+Nothing in the package checks for updates or calls home. To hear about a new version:
+
+- **Dependabot or Renovate** opens a pull request in your repository for each new version, with its release notes. For Dependabot, add `.github/dependabot.yml`:
+
+  ```yaml
+  version: 2
+  updates:
+    - package-ecosystem: npm
+      directory: /
+      schedule:
+        interval: weekly
+  ```
+
+- **Watch the releases** on GitHub: **Watch**, then **Custom**, then **Releases**. Or follow the feed: `https://github.com/AliBakhshandeh/logwharf/releases.atom`.
+- **Discussions**: questions, ideas, and announcements from the maintainers, on [GitHub Discussions](https://github.com/AliBakhshandeh/logwharf/discussions).
+
+Every version has its changes in [CHANGELOG.md](https://github.com/AliBakhshandeh/logwharf/blob/main/CHANGELOG.md). Before 1.0.0, a minor version such as 0.4.0 may change behavior: those entries are under **Changed** or **Removed**, with the code to write before and after. [The road to 1.0.0](https://alibakhshandeh.github.io/logwharf/decisions/0010-road-to-1-0-0/) says when that stops.
+
 ## Set it up
 
 You never write a logger file. You configure the package once in each runtime, and then import `logger` from it.

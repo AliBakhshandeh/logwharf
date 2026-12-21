@@ -14,6 +14,26 @@ export interface ClientLogHandlerOptions {
   config?: LoggerConfig;
   /** Identifies the sender for the rate limit. Default: the last `x-forwarded-for` entry, then `x-real-ip`. */
   getClientKey?: (request: Request) => string;
+  /**
+   * Rewrites every `stack` of a line before it is written, such as `createStackMapper` from `logwharf/node`, which
+   * puts the source positions in place of the minified ones. If it throws, the stack stays as it is.
+   */
+  mapStack?: (stack: string) => string;
+}
+
+/** Applies `mapStack` to each `stack` string in the fields, such as `error.stack` and those of its `cause` chain. */
+function mapStacks(value: unknown, mapStack: (stack: string) => string, depth = 0): void {
+  if (depth > 8 || !value || typeof value !== "object") return;
+  for (const [key, item] of Object.entries(value)) {
+    if (key !== "stack" || typeof item !== "string") mapStacks(item, mapStack, depth + 1);
+    else {
+      try {
+        (value as Record<string, unknown>)[key] = mapStack(item);
+      } catch {
+        // Keep the stack as it came.
+      }
+    }
+  }
 }
 
 /** The last entry is the one the nearest proxy wrote; the first ones come from the client and can be forged. */
@@ -45,6 +65,7 @@ export function createClientLogHandler({
   logger = sharedLogger,
   config,
   getClientKey = defaultClientKey,
+  mapStack,
 }: ClientLogHandlerOptions = {}): (request: Request) => Promise<Response> {
   // Read at the first request: the route module may load before the app calls configureLogger.
   let settings: { limits: ClientLogLimits; limiter: RateLimiter; origins: "*" | Set<string> } | undefined;
@@ -68,6 +89,7 @@ export function createClientLogHandler({
       const log = sanitizeClientLog(JSON.parse(text), limits);
       if (!log) return reply(400);
 
+      if (mapStack) mapStacks(log.fields, mapStack);
       const level = LEVELS.find((l) => l === log.level) ?? "info";
       const client = (log.fields.client && typeof log.fields.client === "object" ? log.fields.client : {}) as Record<string, unknown>;
       const userAgent = client.userAgent || request.headers.get("user-agent") || undefined;

@@ -24,6 +24,7 @@ configureLogger({
     offlineQueue: 20,
     sampleRates: {},
     breadcrumbs: 0,
+    dedupe: false,
   },
 });
 ```
@@ -46,6 +47,7 @@ The package reads no environment variable. Read them yourself and pass the value
 | [`clientLogs.offlineQueue`](#clientlogsofflinequeue) | `number` | `20` |
 | [`clientLogs.sampleRates`](#clientlogssamplerates) | `{ [level]: number }` | `{}` |
 | [`clientLogs.breadcrumbs`](#clientlogsbreadcrumbs) | `number` | `0` |
+| [`clientLogs.dedupe`](#clientlogsdedupe) | `boolean` | `false` |
 
 Functions are not options: they go in the second argument of `configureLogger`, such as [`context`](/logwharf/reference/logwharf/#request-id-and-trace-id).
 
@@ -159,6 +161,22 @@ So you see what the user did before the error, without paying for every `info` l
 - Each breadcrumb is redacted like any line, and holds the fields of its call.
 - The route keeps at most [`limits.maxArrayItems`](/logwharf/configuration/client-limits/) breadcrumbs, 20 by default. A line over `limits.maxBodyBytes` is cut down to its message and error, without them.
 - Every log call below `level` is now built, which costs a little time. `logger.level` reports `trace`, because the logger has to see every line.
+
+## `clientLogs.dedupe`
+
+Browser only, and off by default. With `true`, a line that repeats is sent once per [`rateLimit.windowMs`](/logwharf/configuration/client-limits/#rate-limit), one minute by default. Lines are the same when their level, `msg` and `error.message` are. The console still prints every one.
+
+```ts
+configureLogger({ clientLogs: { dedupe: true } });
+```
+
+When the same line is sent again in a later window, it carries `repeated`: how many it stood for in the window before.
+
+```json
+{"level":"error","msg":"[client] price failed","error":{"message":"timeout"},"repeated":37,"source":"browser"}
+```
+
+Use it for an error in a loop or in every render: one line says it, instead of using up the [rate limit](/logwharf/configuration/client-limits/#rate-limit) and hiding the other errors. If the line never comes back, the last count is not sent.
 
 ## `defineLoggerConfig`
 

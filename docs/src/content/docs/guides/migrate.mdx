@@ -1,0 +1,58 @@
+---
+title: Moving to logwharf
+description: Move from console.log, pino or winston to logwharf.
+sidebar:
+  order: 23
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+
+Configure logwharf first, as in the [quick start](/logwharf/start/quick-start/). Then replace the calls, one file at a time: logwharf and your old logger can run side by side.
+
+<Tabs>
+<TabItem label="console.log">
+
+| Before | After |
+|---|---|
+| `console.log("user signed in", userId)` | `logger.info({ userId }, "user signed in")` |
+| `console.warn(\`slow query ${ms}ms\`)` | `logger.warn({ durationMs: ms }, "slow query")` |
+| `console.error(error)` | `logger.error({ error: errorToLogContext(error) }, "payment failed")` |
+| `console.debug(...)` | `logger.debug(...)` |
+
+- Keep the message fixed and put the values in fields, so you can search for every line of one kind.
+- An `Error` must go through `errorToLogContext`: written as it is, it becomes `{}` in JSON.
+- In the browser, `console.*` stays in the user's console. `logger.*` also reaches your server log.
+
+</TabItem>
+<TabItem label="pino">
+
+logwharf's `logger` is a pino logger, so the calls stay the same: `logger.info(fields, msg)`, `logger.child(bindings)`, levels and `isLevelEnabled`.
+
+| pino | logwharf |
+|---|---|
+| `const logger = pino({ level: "info", base: { service: "shop" } })` | `configureLogger({ service: "shop", level: "info" })`, then `import { logger } from "logwharf"` |
+| `redact: ["req.headers.authorization", "*.password"]` | built in for common secret keys; add your own with `redactKeys: ["sessionId"]`. Keys match at any depth, without paths |
+| `transport: { target: "pino-loki" }` | `streams: [createLokiStream(...)]` in the second argument of `configureLogger` |
+| `pino-pretty` | unchanged: `node server.js \| npx pino-pretty` |
+| `mixin: () => ({ requestId })` | `context: () => ({ requestId })` in the second argument of `configureLogger` |
+| `pino({ browser: { ... } })` | nothing: the browser part is built in, and sends to your route |
+
+</TabItem>
+<TabItem label="winston">
+
+The arguments swap places: winston takes the message first, pino and logwharf take the fields first.
+
+| winston | logwharf |
+|---|---|
+| `logger.info("order paid", { orderId })` | `logger.info({ orderId }, "order paid")` |
+| `logger.error("failed", { error })` | `logger.error({ error: errorToLogContext(error) }, "failed")` |
+| `logger.verbose(...)`, `logger.silly(...)` | `logger.debug(...)`, `logger.trace(...)` |
+| `logger.child({ requestId })` | `logger.child({ requestId })` |
+| `format.json()` | the default: one JSON line per call |
+| `new transports.File(...)` | write stdout to a file, or let the platform collect it; or a stream in `streams` |
+| `defaultMeta: { service: "shop" }` | `configureLogger({ service: "shop" })` |
+
+</TabItem>
+</Tabs>
+
+To check the new calls, capture them in your tests with [`captureLogs`](/logwharf/reference/testing/).

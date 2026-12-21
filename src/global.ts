@@ -53,6 +53,17 @@ export function getLoggerConfig(): LoggerConfig {
   return state().config;
 }
 
+/** Puts `instance` in place of the shared logger until the next `configureLogger`, and returns the one it replaced. For `logwharf/testing`. */
+export function swapLoggerInstance(instance: Logger | undefined): Logger | undefined {
+  const current = state();
+  const previous = current.instance;
+  current.instance = instance;
+  return previous;
+}
+
+/** The options of the last `configureLogger` call. */
+export const getLoggerOptions = (): CreateLoggerOptions => state().options;
+
 function getInstance(): Logger {
   const current = state();
   current.instance ??= createLogger(current.config, current.options);

@@ -78,6 +78,8 @@ For Workers, `npm install --no-save miniflare@5.20261216.0`, then `node test/run
 
 The Loki integration test is skipped unless `LOKI_URL` is set. CI always runs it.
 
+`npm run check` ends with `npm run size`: it fails when the browser bundle of a typical app grows past the budget in `scripts/bundle-size.ts`. If the growth is worth it, raise the budget in the same pull request and say why.
+
 ```sh
 docker compose -f examples/grafana/docker-compose.yml up -d loki
 LOKI_URL=http://localhost:3100 npm test
@@ -102,3 +104,4 @@ Maintainers release in two steps:
 The [Release workflow](.github/workflows/release.yml) checks that the tag is on `main` and matches `package.json`, runs `npm run check`, and stages the version on npm with [trusted publishing](https://docs.npmjs.com/trusted-publishers): no npm token, and npm shows where the package was built. Nobody publishes from their own machine.
 
 3. A maintainer opens the package on npmjs.com, checks the staged version and approves it with their 2FA. Only then can people install it. A staged version that is wrong is rejected, and nothing is published.
+4. The workflow also drafts a GitHub release with that version's changelog. Once the version is live on npm, open **Releases**, check the draft and publish it: people who watch the releases, and Dependabot pull requests, get these notes. If the version was rejected, delete the draft.

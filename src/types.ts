@@ -42,6 +42,11 @@ export type LoggerConfig = {
      * On, lines below `level` are kept for this too, without being printed or sent.
      */
     breadcrumbs: number;
+    /**
+     * Browser: sends a line that repeats (same level, message and error message) once per `rateLimit.windowMs`.
+     * The next one sent carries the repeats it stood for as `repeated`. Off by default.
+     */
+    dedupe: boolean;
   };
 };
 
@@ -56,6 +61,7 @@ export type LoggerConfigInput = Omit<Partial<LoggerConfig>, "clientLogs"> & {
     offlineQueue?: number;
     sampleRates?: Partial<Record<LogLevel, number>>;
     breadcrumbs?: number;
+    dedupe?: boolean;
   };
 };
 
