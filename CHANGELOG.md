@@ -4,6 +4,8 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-21
+
 ### Added
 
 - `context` works in the browser too, through `configureLogger` or the new `context` prop of `LogwharfProvider`: for example the release of the bundle or the signed-in user.
