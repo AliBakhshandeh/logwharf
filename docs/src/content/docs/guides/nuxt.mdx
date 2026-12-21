@@ -51,7 +51,12 @@ With no `clientLogs.path`, the browser sends to `/api/client-logs`, the route in
 import { configureLogger } from "logwharf";
 
 export default defineNitroPlugin(() => {
-  configureLogger({ service: "shop", level: "warn" });
+  configureLogger({
+    service: "shop",
+    level: "warn",
+    // Your site and its dev server: pages of other sites get 403.
+    clientLogs: { allowedOrigins: ["https://shop.example.com", "http://localhost:3000"] },
+  });
 });
 ```
 

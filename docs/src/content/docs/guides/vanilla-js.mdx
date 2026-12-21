@@ -7,7 +7,7 @@ sidebar:
 
 import { Aside } from "@astrojs/starlight/components";
 
-logwharf needs no framework. This page uses a Vite app without one, but the two error listeners below belong in every browser app: they catch what a framework's error boundary does not.
+logwharf needs no framework. This page uses a Vite app without one, but `captureErrors` below belongs in every browser app: it catches what a framework's error boundary does not.
 
 ## Configure the browser
 
@@ -15,19 +15,16 @@ At the top of the entry file:
 
 ```js
 // src/main.js
-import { configureLogger, errorToLogContext, logger } from "logwharf";
+import { configureLogger } from "logwharf";
 
-configureLogger({ service: "web", level: "warn", clientLogs: { path: "https://api.example.com/client-logs" } });
-
-window.addEventListener("error", (event) => {
-  logger.error({ msg: "uncaught error", error: errorToLogContext(event.error) });
-});
-window.addEventListener("unhandledrejection", (event) => {
-  logger.error({ msg: "unhandled promise rejection", error: errorToLogContext(event.reason) });
+configureLogger({
+  service: "web",
+  level: "warn",
+  clientLogs: { path: "https://api.example.com/client-logs", captureErrors: true },
 });
 ```
 
-Code that runs before this, such as the body of a module that `main.js` imports, uses the defaults and is not covered by the listeners. `clientLogs.path` works as in [React with Vite](/logwharf/guides/react-vite/#choose-where-the-lines-go): a full URL for an API on another domain (it must allow your site with CORS), or a path behind a proxy on the same domain.
+Code that runs before this, such as the body of a module that `main.js` imports, uses the defaults and is not covered by `captureErrors`. `clientLogs.path` works as in [React with Vite](/logwharf/guides/react-vite/#choose-where-the-lines-go): a full URL for an API on another domain (it must allow your site with CORS), or a path behind a proxy on the same domain.
 
 ## Log
 
@@ -39,12 +36,14 @@ logger.warn({ msg: "cart is empty", token: "SECRET" });
 
 The server log gets `"token":"[REDACTED]"`.
 
-## What the listeners catch
+## What `captureErrors` catches
 
-| Listener | Catches | `event.…` |
+It listens to two events of `window`:
+
+| Event | Catches | The line |
 |---|---|---|
-| `error` | an error thrown and not caught, for example in a click handler | `error` |
-| `unhandledrejection` | a promise that rejects with no `catch`, for example a failed `fetch` in an `async` click handler | `reason` |
+| `error` | an error thrown and not caught, for example in a click handler | `Uncaught error`, with `uncaught: "error"` and `location`: file, line and column |
+| `unhandledrejection` | a promise that rejects with no `catch`, for example a failed `fetch` in an `async` click handler | `Unhandled promise rejection`, with `uncaught: "promise"` |
 
 ```js
 document.querySelector("#pay").addEventListener("click", () => {
@@ -59,14 +58,14 @@ document.querySelector("#load").addEventListener("click", async () => {
 When the `fetch` fails, the server log gets:
 
 ```json
-{"level":"error","service":"web","client":{...},"error":{"name":"TypeError","message":"Failed to fetch","stack":"TypeError: Failed to fetch\n    at HTMLButtonElement.<anonymous> (...)"},"msg":"[client] unhandled promise rejection","source":"browser"}
+{"level":"error","service":"web","client":{...},"uncaught":"promise","error":{"name":"TypeError","message":"Failed to fetch","stack":"TypeError: Failed to fetch\n    at HTMLButtonElement.<anonymous> (...)"},"msg":"[client] Unhandled promise rejection","source":"browser"}
 ```
 
 The browser still prints the error itself, as `Uncaught Error: card declined`, next to the `[client]` line from logwharf.
 
 ## With a framework
 
-Add the same two listeners to the entry file of any framework, right after `configureLogger` and before the app renders. They catch errors in event handlers and async code. Errors that the framework's error boundary catches do not reach them, so each error is logged once: [Solid](/logwharf/guides/solid/), [Preact](/logwharf/guides/preact/) and [React Router](/logwharf/guides/react-router/) show both together.
+Turn on `captureErrors` in the entry file of any framework, before the app renders. It catches errors in event handlers and async code. Errors that the framework's error boundary catches do not reach it, so each error is logged once: [Solid](/logwharf/guides/solid/), [Preact](/logwharf/guides/preact/) and [React Router](/logwharf/guides/react-router/) show both together.
 
 <Aside>
 Vue is different: `app.config.errorHandler` already receives errors in event handlers. See [Vue](/logwharf/guides/vue/).

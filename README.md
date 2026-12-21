@@ -103,6 +103,26 @@ Until `configureLogger` runs, the logger uses the [defaults](#configuration). A 
 > [!TIP]
 > Keep `msg` a fixed text and put the variable parts in fields, so you can search for every line of one kind. Wrap errors with `errorToLogContext`: it keeps `code`, `status`, `errno` and the `cause` chain, and an `Error` under a key of your own would otherwise be written as `{}`.
 
+**Before production**, limit the route to your site, and let the browser log the errors that nothing catches, with the release:
+
+```ts
+// instrumentation.ts, in register()
+configureLogger({
+  service: "shop",
+  level: "warn",
+  // Your site and its dev server: pages of other sites get 403.
+  clientLogs: { allowedOrigins: ["https://shop.example.com", "http://localhost:3000"] },
+});
+```
+
+```ts
+// instrumentation-client.ts
+configureLogger(
+  { service: "shop", level: "warn", clientLogs: { captureErrors: true } },
+  { context: () => ({ release: process.env.NEXT_PUBLIC_RELEASE }) },
+);
+```
+
 Requires Node 22 or newer. The package is ESM; CommonJS code can `require` it from Node 22.12.
 
 ## How it works
@@ -301,6 +321,8 @@ Then open <http://localhost:3001/d/app-logs>.
 | `clientLogs.allowedOrigins` | `"*"` | route: the sites whose pages may send logs; set it in production |
 | `clientLogs.offlineQueue` | `20` | browser: lines kept while offline and sent when it is back |
 | `clientLogs.sampleRates` | `{}` | browser: share of each level that is sent, such as `{ info: 0.1 }` |
+
+Functions go in the second argument of `configureLogger`, or in the props of `LogwharfProvider`: `context` returns fields for every line, such as the release, the user or the request id, on the server and in the browser; `streams` adds outputs such as [Loki](#send-logs-to-grafana).
 
 Every option with its type and default is in **[the configuration docs](https://alibakhshandeh.github.io/logwharf/configuration/options/)**.
 

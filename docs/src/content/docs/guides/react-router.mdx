@@ -34,16 +34,9 @@ Call `configureLogger` before `hydrateRoot`, so every component can log during i
 import { startTransition, StrictMode } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { HydratedRouter } from "react-router/dom";
-import { configureLogger, errorToLogContext, logger } from "logwharf";
+import { configureLogger } from "logwharf";
 
-configureLogger({ service: "shop", level: "warn" });
-
-window.addEventListener("error", (event) => {
-  logger.error({ msg: "uncaught error", error: errorToLogContext(event.error) });
-});
-window.addEventListener("unhandledrejection", (event) => {
-  logger.error({ msg: "unhandled promise rejection", error: errorToLogContext(event.reason) });
-});
+configureLogger({ service: "shop", level: "warn", clientLogs: { captureErrors: true } });
 
 startTransition(() => {
   hydrateRoot(
@@ -55,7 +48,7 @@ startTransition(() => {
 });
 ```
 
-The browser sends to the default path, `/api/client-logs`, on the same domain, with `sendBeacon`. The two listeners catch errors in event handlers such as `onClick`; see [Plain JavaScript](/logwharf/guides/vanilla-js/).
+The browser sends to the default path, `/api/client-logs`, on the same domain, with `sendBeacon`. `captureErrors` logs the errors in event handlers such as `onClick`; see [Plain JavaScript](/logwharf/guides/vanilla-js/#what-captureerrors-catches).
 
 ## 2. The server: `entry.server.tsx`
 
@@ -66,7 +59,12 @@ Configure the logger at the top of the module. The server build loads it once wh
 import type { HandleErrorFunction } from "react-router";
 import { configureLogger, errorToLogContext, logger } from "logwharf";
 
-configureLogger({ service: "shop", level: "warn" });
+configureLogger({
+  service: "shop",
+  level: "warn",
+  // Your site and its dev server: pages of other sites get 403.
+  clientLogs: { allowedOrigins: ["https://shop.example.com", "http://localhost:5173"] },
+});
 
 export const handleError: HandleErrorFunction = (error, { request }) => {
   if (!request.signal.aborted) logger.error({ msg: "server error", url: request.url, error: errorToLogContext(error) });
@@ -140,7 +138,7 @@ A failed `useEffect` lands in the server log as:
 
 | Error | Caught by |
 |---|---|
-| thrown in `onClick` | the `error` listener in `entry.client.tsx` |
+| thrown in `onClick` | `captureErrors`, set in `entry.client.tsx` |
 | render or effect error after a client-side navigation | `ErrorBoundary`, in the browser |
 | render error on the first page load | `handleError` on the server, then `ErrorBoundary` in the browser |
 

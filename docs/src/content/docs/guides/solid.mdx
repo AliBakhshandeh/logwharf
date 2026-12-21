@@ -73,27 +73,24 @@ Solid does not print the errors that `<Errored>` catches. logwharf prints them w
 
 ## Log errors in event handlers
 
-`<Errored>` does not catch errors in event handlers such as `onClick`, or rejected promises. Catch them on `window`, in the entry file, after `configureLogger`:
+`<Errored>` does not catch errors in event handlers such as `onClick`, or rejected promises. Turn on `captureErrors` in the entry file:
 
 ```tsx
 // src/index.tsx
 import { render } from "@solidjs/web";
-import { configureLogger, errorToLogContext, logger } from "logwharf";
+import { configureLogger } from "logwharf";
 import App from "./App.tsx";
 
-configureLogger({ service: "web", level: "warn", clientLogs: { path: "https://api.example.com/client-logs" } });
-
-window.addEventListener("error", (event) => {
-  logger.error({ msg: "uncaught error", error: errorToLogContext(event.error) });
-});
-window.addEventListener("unhandledrejection", (event) => {
-  logger.error({ msg: "unhandled promise rejection", error: errorToLogContext(event.reason) });
+configureLogger({
+  service: "web",
+  level: "warn",
+  clientLogs: { path: "https://api.example.com/client-logs", captureErrors: true },
 });
 
 render(() => <App />, document.getElementById("root")!);
 ```
 
-Errors that `<Errored>` caught do not reach these listeners, so each error is logged once. [Plain JavaScript](/logwharf/guides/vanilla-js/) explains the two listeners.
+Errors that `<Errored>` caught do not reach `captureErrors`, so each error is logged once. [Plain JavaScript](/logwharf/guides/vanilla-js/#what-captureerrors-catches) shows what it catches.
 
 ## Receive the lines
 

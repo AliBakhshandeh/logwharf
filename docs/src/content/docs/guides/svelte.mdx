@@ -65,21 +65,18 @@ Wrap the app in a boundary, and log what it catches:
 </svelte:boundary>
 ```
 
-Then log the rest from `window`, in the entry file:
+Then turn on `captureErrors` in the entry file, for the rest:
 
 ```ts
 // src/main.ts
 import { mount } from "svelte";
-import { configureLogger, errorToLogContext, logger } from "logwharf";
+import { configureLogger } from "logwharf";
 import App from "./App.svelte";
 
-configureLogger({ service: "web", level: "warn", clientLogs: { path: "https://api.example.com/client-logs" } });
-
-window.addEventListener("error", (event) => {
-  logger.error({ msg: "uncaught error", error: errorToLogContext(event.error) });
-});
-window.addEventListener("unhandledrejection", (event) => {
-  logger.error({ msg: "unhandled rejection", error: errorToLogContext(event.reason) });
+configureLogger({
+  service: "web",
+  level: "warn",
+  clientLogs: { path: "https://api.example.com/client-logs", captureErrors: true },
 });
 
 mount(App, { target: document.getElementById("app")! });
@@ -94,17 +91,17 @@ An error a boundary catches does not reach `window`, so each error is logged onc
 and a click that throws as:
 
 ```json
-{"level":"error","time":1797766992703,"service":"web","client":{...},"error":{"name":"Error","message":"card declined","stack":"Error: card declined\n    at HTMLButtonElement.n ..."},"msg":"[client] uncaught error","source":"browser"}
+{"level":"error","time":1797766992703,"service":"web","client":{...},"uncaught":"error","error":{"name":"Error","message":"card declined","stack":"Error: card declined\n    at HTMLButtonElement.n ..."},"msg":"[client] Uncaught error","source":"browser"}
 ```
 
 In a production build the stack points to the minified bundle.
 
 <Aside type="caution">
-Without a boundary around it, a component that fails in `onMount` during the first `mount` also stops the `onMount` callbacks of the components around it. `window` still logs the error, but nothing else from that render.
+Without a boundary around it, a component that fails in `onMount` during the first `mount` also stops the `onMount` callbacks of the components around it. `captureErrors` still logs the error, but nothing else from that render.
 </Aside>
 
 <Aside>
-`mount` also takes a `transformError` option. Svelte calls it only for errors that a boundary catches, so it does not replace the `window` listeners.
+`mount` also takes a `transformError` option. Svelte calls it only for errors that a boundary catches, so it does not replace `captureErrors`.
 </Aside>
 
 ## Receive the lines
