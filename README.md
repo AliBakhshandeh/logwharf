@@ -298,6 +298,9 @@ Then open <http://localhost:3001/d/app-logs>.
 | `clientLogs.limits` | [see the docs](https://alibakhshandeh.github.io/logwharf/configuration/client-limits/) | size limits of a browser line |
 | `clientLogs.rateLimit` | 60 per minute | per client and server instance; the browser stops sending above it too |
 | `clientLogs.captureErrors` | `false` | browser: log uncaught errors and unhandled promise rejections |
+| `clientLogs.allowedOrigins` | `"*"` | route: the sites whose pages may send logs; set it in production |
+| `clientLogs.offlineQueue` | `20` | browser: lines kept while offline and sent when it is back |
+| `clientLogs.sampleRates` | `{}` | browser: share of each level that is sent, such as `{ info: 0.1 }` |
 
 Every option with its type and default is in **[the configuration docs](https://alibakhshandeh.github.io/logwharf/configuration/options/)**.
 

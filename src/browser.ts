@@ -63,13 +63,51 @@ function toBody(config: LoggerConfig, payload: Record<string, unknown>): Blob {
   return new Blob([safeStringify({ level, msg: small?.msg, ...small?.fields, truncated: true })], { type: "application/json" });
 }
 
+type HeldLine = { config: LoggerConfig; payload: Record<string, unknown>; heldAt: number };
+
+// One queue per page, shared by every logger: the `online` event is per page too.
+let held: HeldLine[] = [];
+let heldDropped = 0;
+let listening = false;
+
+/** Keeps a line that could not leave the browser, up to `offlineQueue` lines; the oldest go first. */
+function hold(config: LoggerConfig, payload: Record<string, unknown>) {
+  const max = config.clientLogs.offlineQueue;
+  if (max <= 0) return;
+  held.push({ config, payload, heldAt: Date.now() });
+  while (held.length > max) {
+    held.shift();
+    heldDropped += 1;
+  }
+  if (!listening && typeof window.addEventListener === "function") {
+    listening = true;
+    window.addEventListener("online", sendHeld);
+  }
+}
+
+/** Sends the held lines once the browser is online. `delayedMs` says how late each one is. */
+function sendHeld() {
+  const lines = held;
+  held = [];
+  for (const [index, { config, payload, heldAt }] of lines.entries()) {
+    const dropped = Number(payload.dropped ?? 0) + (index === 0 ? heldDropped : 0);
+    send(config, { ...payload, delayedMs: Date.now() - heldAt, ...(dropped ? { dropped } : {}) });
+  }
+  heldDropped = 0;
+}
+
 function send(config: LoggerConfig, payload: Record<string, unknown>) {
+  if (navigator.onLine === false) {
+    hold(config, payload);
+    return;
+  }
   const { path } = config.clientLogs;
   const body = toBody(config, payload);
+  const retryLater = () => hold(config, payload);
 
   // Another origin: sendBeacon always sends cookies, which a plain CORS setup refuses.
   if (/^https?:\/\//i.test(path)) {
-    fetch(path, { method: "POST", body, keepalive: true, credentials: "omit" }).catch(() => {});
+    fetch(path, { method: "POST", body, keepalive: true, credentials: "omit" }).catch(retryLater);
     return;
   }
 
@@ -77,29 +115,34 @@ function send(config: LoggerConfig, payload: Record<string, unknown>) {
 
   // sendBeacon returns false when the browser refuses to queue the request.
   if (typeof navigator.sendBeacon === "function" && navigator.sendBeacon(url, body)) return;
-  fetch(url, { method: "POST", body, keepalive: true }).catch(() => {});
+  fetch(url, { method: "POST", body, keepalive: true }).catch(retryLater);
 }
 
 /** `error` and `fatal` use `console.warn`: they must not open the error overlay of a dev server. */
 function print(level: LogLevel, line: object) {
   const method = level === "trace" || level === "debug" ? "debug" : level === "info" ? "info" : "warn";
-  console[method]("[client]", line);
+  console[method]("[client]", { ...line, level });
 }
 
 /**
  * pino `browser.write`: gets the merged line (child bindings and message included), prints it and sends it to the server.
- * Above `clientLogs.rateLimit` it only prints: the route would refuse the line anyway. The next line sent carries the
- * number held back as `dropped`.
+ * A line left out by `clientLogs.sampleRates` is only printed. Above `clientLogs.rateLimit` it is only printed too: the
+ * route would refuse it anyway, and the next line sent carries the number held back as `dropped`.
  */
-export function createBrowserWriter(config: LoggerConfig, redact: (line: string) => string) {
+export function createBrowserWriter(
+  config: LoggerConfig,
+  redact: (line: string) => string,
+  readContext: () => object = () => ({}),
+) {
   const limiter = createRateLimiter(config.clientLogs.rateLimit);
   let dropped = 0;
 
   return (entry: object) => {
     try {
-      const line = JSON.parse(redact(safeStringify(entry))) as Record<string, unknown>;
+      const line = JSON.parse(redact(safeStringify({ ...readContext(), ...entry }))) as Record<string, unknown>;
       const level = (pino.levels.labels[Number(line.level)] ?? "info") as LogLevel;
       print(level, line);
+      if (Math.random() >= (config.clientLogs.sampleRates[level] ?? 1)) return;
       if (!limiter.allow("browser")) {
         dropped += 1;
         return;

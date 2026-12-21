@@ -31,7 +31,7 @@ Sets the configuration of the shared `logger` and returns it with the defaults f
 |---|---|
 | `input` | the [options](/logwharf/configuration/options/) |
 | `options.streams` | server only: more places every line goes to, next to stdout, such as a [Loki stream](/logwharf/reference/loki/) |
-| `options.context` | server and edge: a function that returns fields for every line, read when the line is written. See [Request id and trace id](#request-id-and-trace-id) |
+| `options.context` | a function that returns fields for every line, read when the line is written, in the browser too. See [Request id and trace id](#request-id-and-trace-id) |
 
 ### Request id and trace id
 
@@ -74,7 +74,16 @@ configureLogger(
 );
 ```
 
-In the browser, lines are tied together by `client.sessionId` instead: see [`getClientLogContext`](#getclientlogcontext).
+In the browser, use it for what the server cannot know, such as the release of the bundle or the signed-in user:
+
+```ts
+configureLogger(
+  { service: "shop", level: "warn" },
+  { context: () => ({ release: import.meta.env.VITE_RELEASE, userId: currentUser?.id }) },
+);
+```
+
+The browser adds `client.sessionId` to every line by itself: see [`getClientLogContext`](#getclientlogcontext).
 
 ## `getLoggerConfig`
 
@@ -217,6 +226,9 @@ type LoggerConfig = {
     limits: ClientLogLimits;
     rateLimit: { limit: number; windowMs: number };
     captureErrors: boolean;
+    allowedOrigins: "*" | string[];
+    offlineQueue: number;
+    sampleRates: Partial<Record<LogLevel, number>>;
   };
 };
 

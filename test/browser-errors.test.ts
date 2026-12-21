@@ -70,3 +70,52 @@ test("keeps the session id of the tab in sessionStorage", async () => {
   assert.equal(typeof id, "string");
   assert.equal(stored.get("logwharf.session"), id);
 });
+
+test("keeps lines while offline and sends them when the browser is back online", async () => {
+  configureLogger({ level: "error" });
+  const { logger } = await import("../src/index.ts");
+  const nav = navigator as unknown as { onLine: boolean };
+  nav.onLine = false;
+  logger.error("one");
+  logger.error("two");
+  assert.equal(beacons.length, 0);
+
+  nav.onLine = true;
+  fire("online", {});
+  assert.equal(beacons.length, 2);
+  const first = JSON.parse(await beacons[0]!.text());
+  assert.equal(first.msg, "one");
+  assert.equal(typeof first.delayedMs, "number");
+});
+
+test("keeps at most offlineQueue lines and reports the ones it dropped", async () => {
+  configureLogger({ level: "error", clientLogs: { offlineQueue: 2 } });
+  const { logger } = await import("../src/index.ts");
+  const nav = navigator as unknown as { onLine: boolean };
+  nav.onLine = false;
+  for (const msg of ["a", "b", "c"]) logger.error(msg);
+  nav.onLine = true;
+  fire("online", {});
+  const sentLines = await Promise.all(beacons.map(async (body) => JSON.parse(await body.text())));
+  assert.deepEqual(sentLines.map((line) => [line.msg, line.dropped]), [["b", 1], ["c", undefined]]);
+});
+
+test("keeps a line whose request failed, and keeps nothing with offlineQueue 0", async () => {
+  const nav = navigator as unknown as { sendBeacon: unknown };
+  const beacon = nav.sendBeacon;
+  nav.sendBeacon = () => false;
+  globalThis.fetch = async () => {
+    throw new TypeError("network down");
+  };
+  configureLogger({ level: "error", clientLogs: { offlineQueue: 0 } });
+  const { logger } = await import("../src/index.ts");
+  logger.error("not kept");
+  configureLogger({ level: "error" });
+  logger.error("kept");
+  await new Promise((resolve) => setTimeout(resolve, 10));
+
+  nav.sendBeacon = beacon;
+  fire("online", {});
+  assert.equal(beacons.length, 1);
+  assert.equal((await sent()).msg, "kept");
+});

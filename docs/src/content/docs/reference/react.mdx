@@ -14,7 +14,7 @@ Needs React 18 or newer, which is an optional peer dependency: apps without Reac
 ## `LogwharfProvider`
 
 ```tsx
-function LogwharfProvider(props: { config: LoggerConfigInput; children?: ReactNode }): ReactNode;
+function LogwharfProvider(props: { config: LoggerConfigInput; context?: () => object | undefined; children?: ReactNode }): ReactNode;
 ```
 
 Configures the shared `logger` in the browser, before any child renders, then renders its children as they are. It adds no DOM element and no context.
@@ -22,11 +22,12 @@ Configures the shared `logger` in the browser, before any child renders, then re
 | Prop | Meaning |
 |---|---|
 | `config` | the [options](/logwharf/configuration/options/), read once on the first render |
+| `context` | optional: a function whose fields are added to every line, such as the release or the user id; see [`context`](/logwharf/reference/logwharf/#request-id-and-trace-id). The function is read once, and it runs for every line |
 | `children` | your app |
 
 - It is a client component (`"use client"`), so a server component such as a Next.js layout can render it.
 - During server rendering it does nothing: configure the server with [`configureLogger`](/logwharf/reference/logwharf/#configurelogger).
-- Changing `config` after the first render has no effect. To change the configuration later, call `configureLogger`.
+- Changing `config` or `context` after the first render has no effect. To change the configuration later, call `configureLogger`.
 - With more than one provider, the one that renders last wins.
 
 ```tsx

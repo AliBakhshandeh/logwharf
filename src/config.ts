@@ -18,6 +18,9 @@ export const DEFAULT_LOGGER_CONFIG: LoggerConfig = {
     },
     rateLimit: { limit: 60, windowMs: 60_000 },
     captureErrors: false,
+    allowedOrigins: "*",
+    offlineQueue: 20,
+    sampleRates: {},
   },
 };
 
@@ -34,6 +37,9 @@ export function defineLoggerConfig(input: LoggerConfigInput = {}): LoggerConfig 
       limits: { ...d.clientLogs.limits, ...input.clientLogs?.limits },
       rateLimit: { ...d.clientLogs.rateLimit, ...input.clientLogs?.rateLimit },
       captureErrors: input.clientLogs?.captureErrors ?? d.clientLogs.captureErrors,
+      allowedOrigins: input.clientLogs?.allowedOrigins ?? d.clientLogs.allowedOrigins,
+      offlineQueue: input.clientLogs?.offlineQueue ?? d.clientLogs.offlineQueue,
+      sampleRates: { ...d.clientLogs.sampleRates, ...input.clientLogs?.sampleRates },
     },
   };
 }

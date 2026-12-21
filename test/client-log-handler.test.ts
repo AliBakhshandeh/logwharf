@@ -74,3 +74,22 @@ test("the rate limiter starts again with a new window and stays bounded", () => 
   assert.equal(limiter.allow("b"), true);
   assert.equal(limiter.allow("c"), true);
 });
+
+test("accepts any site by default, and only the listed sites when allowedOrigins is set", async () => {
+  const open = setup();
+  assert.equal(await open.post(JSON.stringify({ msg: "m" }), { origin: "https://other.test" }), 200);
+
+  const { post, lines } = setup({ allowedOrigins: ["https://shop.test/", "https://admin.shop.test"] });
+  assert.equal(await post(JSON.stringify({ msg: "m" }), { origin: "https://shop.test" }), 200);
+  assert.equal(await post(JSON.stringify({ msg: "m" }), { origin: "https://admin.shop.test" }), 200);
+  assert.equal(await post(JSON.stringify({ msg: "m" }), { origin: "https://evil.test" }), 403);
+  assert.equal(await post(JSON.stringify({ msg: "m" }), { origin: "null" }), 403);
+  assert.equal(await post(JSON.stringify({ msg: "m" })), 200, "no Origin: not from a page");
+  assert.equal(lines.length, 3);
+});
+
+test("a refused origin does not use up the rate limit of the client", async () => {
+  const { post } = setup({ allowedOrigins: ["https://shop.test"], rateLimit: { limit: 1 } });
+  assert.equal(await post(JSON.stringify({ msg: "m" }), { origin: "https://evil.test" }), 403);
+  assert.equal(await post(JSON.stringify({ msg: "m" }), { origin: "https://shop.test" }), 200);
+});

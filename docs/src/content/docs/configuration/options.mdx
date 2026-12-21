@@ -20,6 +20,9 @@ configureLogger({
     limits: { maxBodyBytes: 8192 },
     rateLimit: { limit: 60, windowMs: 60_000 },
     captureErrors: false,
+    allowedOrigins: "*",
+    offlineQueue: 20,
+    sampleRates: {},
   },
 });
 ```
@@ -38,6 +41,11 @@ The package reads no environment variable. Read them yourself and pass the value
 | [`clientLogs.limits`](/logwharf/configuration/client-limits/#size-limits) | object | see [Browser log limits](/logwharf/configuration/client-limits/) |
 | [`clientLogs.rateLimit`](/logwharf/configuration/client-limits/#rate-limit) | `{ limit, windowMs }` | `{ limit: 60, windowMs: 60000 }` |
 | [`clientLogs.captureErrors`](#clientlogscaptureerrors) | `boolean` | `false` |
+| [`clientLogs.allowedOrigins`](#clientlogsallowedorigins) | `"*"` or `string[]` | `"*"` |
+| [`clientLogs.offlineQueue`](#clientlogsofflinequeue) | `number` | `20` |
+| [`clientLogs.sampleRates`](#clientlogssamplerates) | `{ [level]: number }` | `{}` |
+
+Functions are not options: they go in the second argument of `configureLogger`, such as [`context`](/logwharf/reference/logwharf/#request-id-and-trace-id).
 
 ## `service`
 
@@ -99,6 +107,36 @@ configureLogger({ level: "warn", clientLogs: { captureErrors: true } });
 It is off by default: the app may already report these errors with another tool, and an error loop would fill the log. When it is on, the [rate limit](/logwharf/configuration/client-limits/#rate-limit) bounds that loop in the browser.
 
 It works through `configureLogger` and `LogwharfProvider` only, not with a logger from `createLogger`. A later `configureLogger` with `captureErrors: false` stops it. An error of a script from another origin has no details unless that script is loaded with `crossorigin`; it is logged as `Script error.`.
+
+## `clientLogs.allowedOrigins`
+
+Route only. The sites whose pages may send logs, as origins: `https://shop.example.com`, without a path. A request from a page of another site gets `403` and is not logged, and it does not count against that client's rate limit. `"*"`, the default, accepts every site.
+
+```ts
+configureLogger({ clientLogs: { allowedOrigins: ["https://shop.example.com", "https://admin.shop.example.com"] } });
+```
+
+Set it in production. Without it, any site can make its visitors' browsers write to your log.
+
+- The check reads the `Origin` header, which browsers add to every `POST`. A request without it, such as one from `curl`, is accepted: it does not come from a page, and the rate limit still applies to it.
+- Behind `Referrer-Policy: no-referrer`, a browser sends `Origin: null` even for your own pages, and they are refused. Use another referrer policy for the page.
+- The default stays `"*"` because the address a server sees for itself is often not the one users see (a proxy in front), so "same site only" cannot be guessed safely.
+
+## `clientLogs.offlineQueue`
+
+Browser only. How many lines the browser keeps when it cannot send them: it is offline, or the request failed. They are sent when the browser fires `online`, each with `delayedMs`, how long it waited. Above the number, the oldest lines go first, and the first line sent again carries `dropped`. `0` keeps none.
+
+The lines live in memory: a line held when the page closes is lost.
+
+## `clientLogs.sampleRates`
+
+Browser only. The share of the lines of each level that are sent, from `0` (none) to `1` (all). Every line is still printed to the console. A level that is not listed sends every line.
+
+```ts
+configureLogger({ level: "info", clientLogs: { sampleRates: { info: 0.1, warn: 0.5 } } });
+```
+
+Use it when many users make many `info` lines. Leave `error` out, so every error arrives. Sampling happens before the [rate limit](/logwharf/configuration/client-limits/#rate-limit), so lines left out do not count against it.
 
 ## `defineLoggerConfig`
 
