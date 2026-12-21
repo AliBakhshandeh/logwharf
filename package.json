@@ -1,6 +1,6 @@
 {
   "name": "logwharf",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "One logger for server and browser: browser logs reach the server log, secrets are redacted, and everything can go to Grafana Loki.",
   "keywords": [
     "logger",
