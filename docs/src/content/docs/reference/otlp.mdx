@@ -1,0 +1,62 @@
+---
+title: logwharf/otlp
+description: Reference of the OpenTelemetry (OTLP) stream.
+sidebar:
+  order: 6
+---
+
+```ts
+import { createOtlpStream } from "logwharf/otlp";
+```
+
+Server only: it may hold credentials. Sends lines as OTLP/HTTP JSON to an [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/), or to any backend that takes OTLP: Grafana Cloud, Honeycomb, Datadog, New Relic and others.
+
+```ts
+import { configureLogger } from "logwharf";
+import { createOtlpStream } from "logwharf/otlp";
+
+const otlp = createOtlpStream({
+  url: process.env.OTLP_URL!, // such as http://otel-collector:4318
+  headers: { Authorization: `Bearer ${process.env.OTLP_TOKEN}` },
+  resource: { "service.name": "shop", "deployment.environment": "production" },
+});
+configureLogger({ service: "shop", level: "warn" }, { streams: [otlp] });
+```
+
+## `createOtlpStream`
+
+```ts
+function createOtlpStream(options: OtlpOptions): OtlpStream;
+
+interface OtlpStream {
+  write(line: string): void;
+  flush(): Promise<void>;
+}
+```
+
+Batches lines and posts them to `url` + `/v1/logs`. `write` never throws and never waits. Call `flush()` before the process exits, as with [Loki](/logwharf/reference/loki/).
+
+| Option | Type | Default | Meaning |
+|---|---|---|---|
+| `url` | `string` | | the OTLP/HTTP endpoint. `/v1/logs` is added unless it is already there |
+| `headers` | `Record<string, string>` | `{}` | such as an `Authorization` header |
+| `resource` | `Record<string, string>` | | resource attributes, such as `service.name` |
+| `batchSize` | `number` | `500` | lines per request |
+| `intervalMs` | `number` | `2000` | longest time a line waits |
+| `maxQueue` | `number` | `10000` | lines kept while the endpoint is unreachable; above it the oldest are dropped |
+| `timeoutMs` | `number` | `10000` | per request |
+| `onError` | `(error: Error) => void` | `console.error` | called when a push fails or lines are dropped. Do not log through the same logger here |
+
+A failed request is sent again with backoff, up to 30 seconds, on a network error, `429` or `5xx`. Other answers drop the batch and call `onError`.
+
+## How a line becomes a log record
+
+| Line | Log record |
+|---|---|
+| `time` | `timeUnixNano` |
+| `level` | `severityText`, and `severityNumber`: `trace` 1, `debug` 5, `info` 9, `warn` 13, `error` 17, `fatal` 21 |
+| `msg` | `body` |
+| `trace_id` or `traceId`, `span_id` or `spanId` | `traceId` and `spanId`, when they are hex of the right length: the backend links the line to its trace |
+| every other field | `attributes`, with nested objects and arrays kept |
+
+To get the trace ids on each line, add them with [`context`](/logwharf/reference/logwharf/#request-id-and-trace-id).

@@ -1,0 +1,122 @@
+---
+title: logwharf/node
+description: Reference of the request log and the source map helpers, for Node.js servers.
+sidebar:
+  order: 5
+---
+
+```ts
+import { createStackMapper, logRequests, requestContext, requestLogMiddleware } from "logwharf/node";
+```
+
+Node.js only: it uses `node:` modules. Do not import it from browser or edge code. Bun and Deno run it too.
+
+## Log every request
+
+One line per request, and a request id on every line written while it runs.
+
+```ts
+import { configureLogger } from "logwharf";
+import { requestContext } from "logwharf/node";
+
+configureLogger({ service: "api", level: "info" }, { context: requestContext });
+```
+
+Then wrap your handler. A fetch-style handler, such as Hono's `app.fetch` or a Next.js route on the Node.js runtime:
+
+```ts
+import { logRequests } from "logwharf/node";
+
+export default { fetch: logRequests(app.fetch) };
+```
+
+A Node.js `http` server, Express or Connect:
+
+```ts
+import { requestLogMiddleware } from "logwharf/node";
+
+app.use(requestLogMiddleware());
+```
+
+Each request then writes:
+
+```json
+{"level":"info","time":1797844255309,"service":"api","requestId":"0b8c…","method":"GET","path":"/cart","status":200,"durationMs":12,"msg":"request"}
+```
+
+| | |
+|---|---|
+| `requestId` | the request's `x-request-id` header if it is plain (letters, digits, `_ . : -`, up to 128), or a new UUID. It is set on the response too |
+| `path` | without the query string, which can hold tokens |
+| level | `error` for 5xx, `warn` for 4xx, `info` for the rest |
+| `aborted` | `true` when the client left before the response was finished (`requestLogMiddleware` only) |
+
+A fetch handler that throws is logged with `status: 500` and the error, then the error is thrown again.
+
+To add your own context fields too, combine them:
+
+```ts
+configureLogger(config, { context: () => ({ release: process.env.RELEASE, ...requestContext() }) });
+```
+
+### `logRequests`
+
+```ts
+function logRequests<Args extends unknown[]>(
+  handler: (request: Request, ...rest: Args) => Response | Promise<Response>,
+  options?: RequestLogOptions,
+): (request: Request, ...rest: Args) => Promise<Response>;
+```
+
+### `requestLogMiddleware`
+
+```ts
+function requestLogMiddleware(options?: RequestLogOptions): (request: IncomingMessage, response: ServerResponse, next: (error?: unknown) => void) => void;
+```
+
+### `RequestLogOptions`
+
+| Option | Default | Meaning |
+|---|---|---|
+| `logger` | the shared `logger` | where the request lines go |
+| `header` | `"x-request-id"` | the header that carries the request id, in and out |
+
+### `requestContext`
+
+```ts
+function requestContext(): { requestId: string } | undefined;
+```
+
+The id of the request being handled, or `undefined` outside a request.
+
+## Source maps
+
+In a production build, a browser stack points to the minified bundle: `app-3f2a.js:1:48213`. `createStackMapper` reads the `.map` files of your build on the server and writes the position in your source instead:
+
+```ts
+// app/api/client-logs/route.ts (Next.js, Node.js runtime)
+import { createStackMapper } from "logwharf/node";
+import { createClientLogHandler } from "logwharf/server";
+
+export const POST = createClientLogHandler({ mapStack: createStackMapper({ dir: ".next", urlPrefix: "/_next" }) });
+```
+
+```
+before: at pay (https://shop.example.com/_next/static/chunks/app-3f2a.js:1:48213)
+after:  at pay (webpack://shop/./src/pay.ts:42:11)
+```
+
+```ts
+function createStackMapper(options: { dir: string; urlPrefix?: string }): (stack: string) => string;
+```
+
+| Option | Meaning |
+|---|---|
+| `dir` | the folder of the built files and their `.map` files, such as `dist` (Vite) or `.next` (Next.js) |
+| `urlPrefix` | the start of the script URLs that is not part of the path in `dir`, such as `/_next` (Next.js). Default: none |
+
+For a frame whose script is `https://…/assets/app.js`, it reads `dir/assets/app.js.map`.
+
+- Build with source maps, and keep the `.map` files on the server only. Vite: `build.sourcemap: "hidden"`. Next.js: `productionBrowserSourceMaps: true`, then do not serve the `.map` files.
+- The file path comes from the browser, so the mapper never reads outside `dir`, and reads only `.map` files.
+- Maps are read once and kept in memory, up to 100 files. A frame it cannot map stays as it is.

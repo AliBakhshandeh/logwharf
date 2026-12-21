@@ -1,0 +1,45 @@
+---
+title: logwharf/testing
+description: Reference of the helper that captures log lines in your tests.
+sidebar:
+  order: 7
+---
+
+```ts
+import { captureLogs } from "logwharf/testing";
+```
+
+For your tests: check that your code logs what it should, without reading stdout or mocking the console.
+
+```ts
+import { captureLogs } from "logwharf/testing";
+
+test("logs a refused payment", () => {
+  const logs = captureLogs();
+  pay(0);
+  logs.restore();
+
+  expect(logs.lines).toContainEqual(expect.objectContaining({ level: "warn", msg: "refused amount" }));
+});
+```
+
+## `captureLogs`
+
+```ts
+function captureLogs(options?: { level?: LogLevel }): CapturedLogs;
+
+interface CapturedLogs {
+  lines: CapturedLine[];
+  restore(): void;
+}
+
+type CapturedLine = { level: LogLevel; msg?: string; [field: string]: unknown };
+```
+
+From the call to `restore()`, the shared `logger` writes to `lines` instead of stdout, the console or the route.
+
+- Each line is as it would be written: `level` as a name, `service`, the fields of the call and of child loggers, the [`context`](/logwharf/reference/logwharf/#request-id-and-trace-id) fields, and redaction.
+- `level` defaults to `trace`, so every call is captured. Pass the level of your config to check what would really be written.
+- A child logger made before `captureLogs` keeps writing where it did. Make children inside the code under test.
+- A later `configureLogger` call ends the capture.
+- It works with Node.js test runners and with browser ones (Vitest browser mode, jsdom).

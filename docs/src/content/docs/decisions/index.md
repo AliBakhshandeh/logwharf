@@ -18,6 +18,8 @@ Each file records one decision that is not obvious from the code: what was there
 | [0006](/logwharf/decisions/0006-uncaught-errors-and-context/) | Capture uncaught browser errors only on request, limit the browser, and add context with a function |
 | [0007](/logwharf/decisions/0007-browser-context-origins-offline-sampling/) | Browser context, allowed origins, offline queue and sampling |
 | [0008](/logwharf/decisions/0008-breadcrumbs-and-runtime-tests/) | Breadcrumbs, and tests on other runtimes |
+| [0009](/logwharf/decisions/0009-node-otlp-testing/) | Request logs, source maps, OTLP, a test helper and a bundle budget |
+| [0010](/logwharf/decisions/0010-road-to-1-0-0/) | The road to 1.0.0 |
 
 ## Template
 

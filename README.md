@@ -7,7 +7,7 @@
 **One logger for the server and the browser.**<br>
 Browser errors land in your server log, secrets never leave, and everything can flow into Grafana.
 
-<a href="https://alibakhshandeh.github.io/logwharf/"><img src="https://img.shields.io/badge/docs-alibakhshandeh.github.io%2Flogwharf-c98a4b" alt="Documentation"></a> <a href="https://github.com/AliBakhshandeh/logwharf/actions/workflows/ci.yml"><img src="https://github.com/AliBakhshandeh/logwharf/actions/workflows/ci.yml/badge.svg" alt="CI"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a> <img src="https://img.shields.io/badge/node-%E2%89%A522-339933?logo=nodedotjs&logoColor=white" alt="Node 22 or newer"> <img src="https://img.shields.io/badge/types-included-3178c6?logo=typescript&logoColor=white" alt="Types included"> <img src="https://img.shields.io/badge/dependencies-1-success" alt="One dependency">
+<a href="https://alibakhshandeh.github.io/logwharf/"><img src="https://img.shields.io/badge/docs-alibakhshandeh.github.io%2Flogwharf-c98a4b" alt="Documentation"></a> <a href="https://github.com/AliBakhshandeh/logwharf/actions/workflows/ci.yml"><img src="https://github.com/AliBakhshandeh/logwharf/actions/workflows/ci.yml/badge.svg" alt="CI"></a> <a href="https://scorecard.dev/viewer/?uri=github.com/AliBakhshandeh/logwharf"><img src="https://api.scorecard.dev/projects/github.com/AliBakhshandeh/logwharf/badge" alt="OpenSSF Scorecard"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a> <img src="https://img.shields.io/badge/node-%E2%89%A522-339933?logo=nodedotjs&logoColor=white" alt="Node 22 or newer"> <img src="https://img.shields.io/badge/types-included-3178c6?logo=typescript&logoColor=white" alt="Types included"> <img src="https://img.shields.io/badge/dependencies-1-success" alt="One dependency">
 
 [**Documentation**](https://alibakhshandeh.github.io/logwharf/) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Recipes](#recipes) · [Grafana](#send-logs-to-grafana) · [Configuration](#configuration) · [Contributing](CONTRIBUTING.md)
 
@@ -322,6 +322,7 @@ Then open <http://localhost:3001/d/app-logs>.
 | `clientLogs.offlineQueue` | `20` | browser: lines kept while offline and sent when it is back |
 | `clientLogs.sampleRates` | `{}` | browser: share of each level that is sent, such as `{ info: 0.1 }` |
 | `clientLogs.breadcrumbs` | `0` | browser: the last lines before an error, sent with it; off by default |
+| `clientLogs.dedupe` | `false` | browser: send a repeated line once per rate-limit window, with `repeated`; off by default |
 
 Functions go in the second argument of `configureLogger`, or in the props of `LogwharfProvider`: `context` returns fields for every line, such as the release, the user or the request id, on the server and in the browser; `streams` adds outputs such as [Loki](#send-logs-to-grafana).
 
@@ -350,6 +351,9 @@ createClientLogHandler({
 | `logwharf/react` | `LogwharfProvider` |
 | `logwharf/server` | `createClientLogHandler`, `createRateLimiter` |
 | `logwharf/loki` | `createLokiStream` |
+| `logwharf/otlp` | `createOtlpStream`: OpenTelemetry (OTLP/HTTP) |
+| `logwharf/node` | `logRequests`, `requestLogMiddleware`, `requestContext`, `createStackMapper`: Node.js only |
+| `logwharf/testing` | `captureLogs`: check what your code logs, in your tests |
 
 Everything in `logwharf` is safe to import from browser code. `logwharf/react` needs React 18 or newer. Signatures and behavior of each export are in **[the API reference](https://alibakhshandeh.github.io/logwharf/reference/logwharf/)**.
 
@@ -365,6 +369,26 @@ const config = defineLoggerConfig({ service: "billing" });
 const billingLogger = createLogger(config);
 const handleBillingLogs = createClientLogHandler({ logger: billingLogger, config });
 ```
+
+## Stay up to date
+
+Nothing in the package checks for updates or calls home. To hear about a new version:
+
+- **Dependabot or Renovate** opens a pull request in your repository for each new version, with its release notes. For Dependabot, add `.github/dependabot.yml`:
+
+  ```yaml
+  version: 2
+  updates:
+    - package-ecosystem: npm
+      directory: /
+      schedule:
+        interval: weekly
+  ```
+
+- **Watch the releases** on GitHub: **Watch**, then **Custom**, then **Releases**. Or follow the feed: `https://github.com/AliBakhshandeh/logwharf/releases.atom`.
+- **Discussions**: questions, ideas, and announcements from the maintainers, on [GitHub Discussions](https://github.com/AliBakhshandeh/logwharf/discussions).
+
+Every version has its changes in [CHANGELOG.md](https://github.com/AliBakhshandeh/logwharf/blob/main/CHANGELOG.md). Before 1.0.0, a minor version such as 0.4.0 may change behavior: those entries are under **Changed** or **Removed**, with the code to write before and after. [The road to 1.0.0](https://alibakhshandeh.github.io/logwharf/decisions/0010-road-to-1-0-0/) says when that stops.
 
 ## Documentation
 

@@ -38,3 +38,22 @@ jobs:
       # `npm stage` is missing from older npm (11.8 has none); pin one that has it.
       - run: npm install -g npm@11.21.3
       - run: npm stage publish
+
+  # Its own job, so the token that can write releases never meets `npm ci` and the checks above.
+  draft-release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A draft with this version's changelog. Publish it on GitHub once the version is approved on npm.
+      - name: Draft the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v head="## $version " 'index($0, head) == 1 { found = 1; next } /^## / { if (found) exit } found' CHANGELOG.md > notes.md
+          test -s notes.md
+          printf '\n```sh\nnpm install logwharf@%s\n```\n\nPublished from CI with [npm provenance](https://www.npmjs.com/package/logwharf/v/%s).\n' "$version" "$version" >> notes.md
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md

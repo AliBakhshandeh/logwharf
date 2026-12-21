@@ -129,6 +129,7 @@ function print(level: LogLevel, line: object) {
  * A line left out by `clientLogs.sampleRates` is only printed. Above `clientLogs.rateLimit` it is only printed too: the
  * route would refuse it anyway, and the next line sent carries the number held back as `dropped`.
  * With `clientLogs.breadcrumbs`, the lines below `error` are kept too, and the next error sent carries them.
+ * With `clientLogs.dedupe`, a line that repeats is sent once per rate-limit window, and then carries `repeated`.
  */
 export function createBrowserWriter(
   config: LoggerConfig,
@@ -139,7 +140,24 @@ export function createBrowserWriter(
   const { breadcrumbs: maxCrumbs } = config.clientLogs;
   const lowest = pino.levels.values[config.level] ?? Number.POSITIVE_INFINITY;
   const crumbs: Record<string, unknown>[] = [];
+  const seen = new Map<string, { until: number; repeated: number }>();
   let dropped = 0;
+
+  /** False for a repeat inside the window; otherwise the repeats the line stands for. */
+  const firstOf = (level: LogLevel, line: Record<string, unknown>): { repeated?: number } | false => {
+    const error = line.error as { message?: unknown } | undefined;
+    const key = `${level}\n${line.msg}\n${error?.message ?? ""}`;
+    const now = Date.now();
+    const last = seen.get(key);
+    if (last && now < last.until) {
+      last.repeated += 1;
+      return false;
+    }
+    seen.delete(key);
+    seen.set(key, { until: now + config.clientLogs.rateLimit.windowMs, repeated: 0 });
+    if (seen.size > 100) seen.delete(seen.keys().next().value as string); // the oldest
+    return last?.repeated ? { repeated: last.repeated } : {};
+  };
 
   return (entry: object) => {
     try {
@@ -154,12 +172,14 @@ export function createBrowserWriter(
       if (value < lowest) return; // only a breadcrumb
       print(level, line);
       if (Math.random() >= (config.clientLogs.sampleRates[level] ?? 1)) return;
+      const repeats = config.clientLogs.dedupe ? firstOf(level, line) : {};
+      if (!repeats) return;
       if (!limiter.allow("browser")) {
         dropped += 1;
         return;
       }
       const trail = isError && crumbs.length ? { breadcrumbs: crumbs.splice(0) } : {};
-      send(config, { ...getClientLogContext(), ...line, level, ...(dropped ? { dropped } : {}), ...trail });
+      send(config, { ...getClientLogContext(), ...line, level, ...repeats, ...(dropped ? { dropped } : {}), ...trail });
       dropped = 0;
     } catch {
       // Logging must never break the app.

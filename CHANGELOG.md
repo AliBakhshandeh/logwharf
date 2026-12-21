@@ -8,6 +8,11 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 - `clientLogs.breadcrumbs`, off by default: the browser sends the last lines before an error with it, as `breadcrumbs`, including lines below `level`, which it does not print or send on their own.
 - CI checks the package on Deno, Bun and Cloudflare Workers (workerd), next to Node.js.
+- `clientLogs.dedupe`, off by default: the browser sends a repeated line once per rate-limit window, and the next one sent carries `repeated`.
+- `logwharf/node`, for Node.js servers: `logRequests` and `requestLogMiddleware` write one line per request (`requestId`, `method`, `path`, `status`, `durationMs`), and `requestContext` gives every line of the request its `requestId`.
+- `createStackMapper` in `logwharf/node`, and the `mapStack` option of `createClientLogHandler`: browser stacks show positions in your source instead of the minified bundle.
+- `logwharf/otlp`: `createOtlpStream` sends lines to an OpenTelemetry Collector or any OTLP/HTTP backend, with trace ids.
+- `logwharf/testing`: `captureLogs` collects what the shared logger writes, for your tests.
 
 ## 0.3.0 - 2026-12-21
 
