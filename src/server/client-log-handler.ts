@@ -35,6 +35,9 @@ async function readText(request: Request, maxBytes: number): Promise<string | nu
   return text + decoder.decode();
 }
 
+/** `https://shop.example.com/` and `https://shop.example.com` are the same origin. */
+const toOrigin = (value: string) => (URL.canParse(value) ? new URL(value).origin : value);
+
 const reply = (status: number) => Response.json({ ok: status === 200 }, { status });
 
 /** Route handler that writes browser logs to the server log. It is open to guests, so its input is bounded. */
@@ -44,14 +47,18 @@ export function createClientLogHandler({
   getClientKey = defaultClientKey,
 }: ClientLogHandlerOptions = {}): (request: Request) => Promise<Response> {
   // Read at the first request: the route module may load before the app calls configureLogger.
-  let settings: { limits: ClientLogLimits; limiter: RateLimiter } | undefined;
+  let settings: { limits: ClientLogLimits; limiter: RateLimiter; origins: "*" | Set<string> } | undefined;
 
   return async (request) => {
     if (!settings) {
-      const { limits, rateLimit } = (config ?? getLoggerConfig()).clientLogs;
-      settings = { limits, limiter: createRateLimiter(rateLimit) };
+      const { limits, rateLimit, allowedOrigins } = (config ?? getLoggerConfig()).clientLogs;
+      const origins = allowedOrigins === "*" ? "*" : new Set(allowedOrigins.map(toOrigin));
+      settings = { limits, limiter: createRateLimiter(rateLimit), origins };
     }
-    const { limits, limiter } = settings;
+    const { limits, limiter, origins } = settings;
+    // Browsers always send Origin on a POST; a request without it is not from a page, and a page check cannot stop it.
+    const origin = request.headers.get("origin");
+    if (origins !== "*" && origin !== null && !origins.has(origin)) return reply(403);
     if (!limiter.allow(getClientKey(request))) return reply(429);
 
     try {

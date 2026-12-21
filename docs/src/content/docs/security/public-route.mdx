@@ -9,6 +9,7 @@ The browser log route must accept requests from guests, so anyone can send anyth
 
 | Risk | What the handler does |
 |---|---|
+| Pages of other sites | with [`allowedOrigins`](/logwharf/configuration/options/#clientlogsallowedorigins), `403` for a page whose `Origin` is not listed |
 | A flood of requests | a [rate limit](/logwharf/configuration/client-limits/#rate-limit) per client: `429` above it |
 | A huge body | reads the body as a stream and stops at `maxBodyBytes`: `413` |
 | Huge or deep JSON | cuts strings, keys, arrays and depth with the [size limits](/logwharf/configuration/client-limits/#size-limits) |
@@ -31,4 +32,5 @@ Every line written by the route has `source: "browser"`. A line without it came 
 ## What it does not protect against
 
 - **Wrong content.** A browser can send any message it wants. Treat browser lines as reports from users, not facts.
+- **Requests that are not from a page.** `allowedOrigins` stops other sites' pages, not a script that calls the route directly and leaves out `Origin`. The rate limit still applies to it.
 - **A distributed flood.** The rate limit is per client and per server instance. Many addresses at once need a limit in front of your app, such as your CDN or ingress.

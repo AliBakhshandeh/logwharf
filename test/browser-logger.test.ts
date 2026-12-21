@@ -127,3 +127,29 @@ test("stops sending above the rate limit and reports how many lines it held back
   limited.error({ msg: "next" });
   assert.equal((await sent()).dropped, undefined);
 });
+
+test("prints the level name, not pino's number", () => {
+  logger.error({ msg: "m" });
+  assert.equal(printed[0]?.level, "error");
+});
+
+test("adds the context fields, after the call's fields and child bindings", async () => {
+  const withContext = createLogger(defineLoggerConfig(), { context: () => ({ release: "1.4.2", userId: "u1", token: "t" }) });
+  withContext.error({ msg: "m", userId: "own" });
+  const body = await sent();
+  assert.deepEqual([body.release, body.userId, body.token], ["1.4.2", "own", "[REDACTED]"]);
+  withContext.child({ release: "child" }).error({ msg: "m" });
+  assert.equal((await sent()).release, "child");
+});
+
+test("sends only the share of a level that sampleRates allows, and still prints every line", (t) => {
+  const sampled = createLogger(defineLoggerConfig({ level: "info", clientLogs: { sampleRates: { info: 0.25 } } }));
+  const random = t.mock.method(Math, "random", () => 0.5);
+  sampled.info({ msg: "left out" });
+  assert.equal(beacons.length, 0);
+  random.mock.mockImplementation(() => 0.1);
+  sampled.info({ msg: "kept" });
+  sampled.error({ msg: "errors are not sampled" });
+  assert.equal(beacons.length, 2);
+  assert.equal(printed.length, 3);
+});

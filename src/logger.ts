@@ -12,9 +12,9 @@ export interface CreateLoggerOptions {
   /** Server only: extra places every line goes to, next to stdout. */
   streams?: LogStream[];
   /**
-   * Server and edge: fields added to every line, read when the line is written. Use it for a request id kept in
-   * `AsyncLocalStorage`, or the OpenTelemetry trace id. Fields of the log call and of a child logger win over these.
-   * If it throws, the line is written without them.
+   * Fields added to every line, read when the line is written. Server and edge: a request id kept in
+   * `AsyncLocalStorage`, or the OpenTelemetry trace id. Browser: the release, the user id or the current route.
+   * Fields of the log call and of a child logger win over these. If it throws, the line is written without them.
    */
   context?: () => object | undefined;
 }
@@ -36,7 +36,7 @@ export function createLogger(config: LoggerConfig, { streams = [], context }: Cr
   };
 
   if (typeof window !== "undefined") {
-    return pino({ level, browser: { asObject: true, serialize: true, write: createBrowserWriter(config, redact) } });
+    return pino({ level, browser: { asObject: true, serialize: true, write: createBrowserWriter(config, redact, readContext) } });
   }
 
   // Edge runtimes get pino's browser build: no `destination`, no `base`, and levels as numbers.

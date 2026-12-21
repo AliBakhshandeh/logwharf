@@ -16,6 +16,7 @@ Each file records one decision that is not obvious from the code: what was there
 | [0004](/logwharf/decisions/0004-lint-with-biome/) | Lint with Biome, and block merges that fail CI |
 | [0005](/logwharf/decisions/0005-package-shape-coverage-dependabot/) | Check the package shape and coverage, and update dependencies with Dependabot |
 | [0006](/logwharf/decisions/0006-uncaught-errors-and-context/) | Capture uncaught browser errors only on request, limit the browser, and add context with a function |
+| [0007](/logwharf/decisions/0007-browser-context-origins-offline-sampling/) | Browser context, allowed origins, offline queue and sampling |
 
 ## Template
 

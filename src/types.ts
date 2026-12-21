@@ -31,6 +31,12 @@ export type LoggerConfig = {
     rateLimit: { limit: number; windowMs: number };
     /** Browser: log uncaught errors and unhandled promise rejections through the shared `logger`. Off by default. */
     captureErrors: boolean;
+    /** Route: sites whose pages may send logs, such as `https://shop.example.com`. `"*"`: any site. */
+    allowedOrigins: "*" | string[];
+    /** Browser: lines kept while the browser is offline, sent again when it is back online. `0` keeps none. */
+    offlineQueue: number;
+    /** Browser: share of the lines of a level that are sent, from `0` to `1`. A level not listed sends all. */
+    sampleRates: Partial<Record<LogLevel, number>>;
   };
 };
 
@@ -41,6 +47,9 @@ export type LoggerConfigInput = Omit<Partial<LoggerConfig>, "clientLogs"> & {
     limits?: Partial<ClientLogLimits>;
     rateLimit?: Partial<LoggerConfig["clientLogs"]["rateLimit"]>;
     captureErrors?: boolean;
+    allowedOrigins?: "*" | string[];
+    offlineQueue?: number;
+    sampleRates?: Partial<Record<LogLevel, number>>;
   };
 };
 

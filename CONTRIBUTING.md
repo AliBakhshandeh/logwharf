@@ -59,6 +59,13 @@ node --test test/redact.test.ts   # one file
 
 Import `test/browser-build.ts` first to test against the pino build that browsers get.
 
+`test/browser/` runs the browser code in a real Chromium against a real route. It is not part of `npm run check`; CI runs it in its own job:
+
+```sh
+npx playwright install chromium
+npm run test:browser
+```
+
 The Loki integration test is skipped unless `LOKI_URL` is set. CI always runs it.
 
 ```sh

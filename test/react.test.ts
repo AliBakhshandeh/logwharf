@@ -5,8 +5,9 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 
 const beacons: string[] = [];
+const bodies: Blob[] = [];
 Object.defineProperty(globalThis, "navigator", {
-  value: { userAgent: "test", onLine: true, sendBeacon: (url: string) => beacons.push(url) > 0 },
+  value: { userAgent: "test", onLine: true, sendBeacon: (url: string, body: Blob) => bodies.push(body) > 0 && beacons.push(url) > 0 },
 });
 console.warn = () => {};
 
@@ -33,4 +34,10 @@ test("configures the logger before its children render", () => {
   assert.equal(seenByChild, "web");
   assert.equal(html, "text");
   assert.deepEqual(beacons, ["/app/api/client-logs"]);
+});
+
+test("passes context to the logger", async () => {
+  renderToString(createElement(LogwharfProvider, { config: { service: "web" }, context: () => ({ release: "1.4.2" }) }));
+  logger.error({ msg: "m" });
+  assert.equal(JSON.parse(await bodies.at(-1)!.text()).release, "1.4.2");
 });

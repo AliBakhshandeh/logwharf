@@ -4,6 +4,17 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Added
+
+- `context` works in the browser too, through `configureLogger` or the new `context` prop of `LogwharfProvider`: for example the release of the bundle or the signed-in user.
+- `clientLogs.allowedOrigins`: the route refuses, with `403`, a page from a site that is not listed. The default, `"*"`, accepts every site as before.
+- `clientLogs.offlineQueue` (default `20`): the browser keeps lines it could not send, offline or after a failed request, and sends them when it is back online, with `delayedMs`.
+- `clientLogs.sampleRates`: the browser sends only a share of the lines of a level, such as `{ info: 0.1 }`.
+
+### Fixed
+
+- The browser console shows the level name, such as `error`, instead of pino's number.
+
 ## 0.2.0 - 2026-12-20
 
 ### Added
