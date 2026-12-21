@@ -26,7 +26,8 @@ export function captureLogs({ level = "trace" }: { level?: LogLevel } = {}): Cap
   const lines: CapturedLine[] = [];
   const readContext = () => {
     try {
-      return context?.() ?? {};
+      // A copy: pino writes the line's fields into what mixin returns, such as a request's store.
+      return { ...context?.() };
     } catch {
       return {};
     }

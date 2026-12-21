@@ -48,7 +48,7 @@ test("requestContext gives every line of the request its id, through the shared 
   const logs = captureLogs();
   const handle = logRequests(async () => {
     await new Promise((resolve) => setTimeout(resolve, 1));
-    logger.info("inside");
+    logger.info({ note: "only here" }, "inside");
     return new Response("ok");
   });
   await handle(new Request("http://localhost/", { headers: { "x-request-id": "r-7" } }));
@@ -58,6 +58,7 @@ test("requestContext gives every line of the request its id, through the shared 
     logs.lines.map((line) => [line.msg, line.requestId]),
     [["inside", "r-7"], ["request", "r-7"], ["outside", undefined]],
   );
+  assert.equal(logs.lines[1]?.note, undefined, "fields of one line must not leak into the next");
 });
 
 async function serve(t: TestContext, middleware: ReturnType<typeof requestLogMiddleware>) {
