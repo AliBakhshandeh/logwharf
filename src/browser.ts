@@ -128,6 +128,7 @@ function print(level: LogLevel, line: object) {
  * pino `browser.write`: gets the merged line (child bindings and message included), prints it and sends it to the server.
  * A line left out by `clientLogs.sampleRates` is only printed. Above `clientLogs.rateLimit` it is only printed too: the
  * route would refuse it anyway, and the next line sent carries the number held back as `dropped`.
+ * With `clientLogs.breadcrumbs`, the lines below `error` are kept too, and the next error sent carries them.
  */
 export function createBrowserWriter(
   config: LoggerConfig,
@@ -135,19 +136,30 @@ export function createBrowserWriter(
   readContext: () => object = () => ({}),
 ) {
   const limiter = createRateLimiter(config.clientLogs.rateLimit);
+  const { breadcrumbs: maxCrumbs } = config.clientLogs;
+  const lowest = pino.levels.values[config.level] ?? Number.POSITIVE_INFINITY;
+  const crumbs: Record<string, unknown>[] = [];
   let dropped = 0;
 
   return (entry: object) => {
     try {
       const line = JSON.parse(redact(safeStringify({ ...readContext(), ...entry }))) as Record<string, unknown>;
-      const level = (pino.levels.labels[Number(line.level)] ?? "info") as LogLevel;
+      const value = Number(line.level);
+      const level = (pino.levels.labels[value] ?? "info") as LogLevel;
+      const isError = value >= 50; // error and fatal
+      if (maxCrumbs > 0 && !isError) {
+        crumbs.push({ ...line, level });
+        if (crumbs.length > maxCrumbs) crumbs.shift();
+      }
+      if (value < lowest) return; // only a breadcrumb
       print(level, line);
       if (Math.random() >= (config.clientLogs.sampleRates[level] ?? 1)) return;
       if (!limiter.allow("browser")) {
         dropped += 1;
         return;
       }
-      send(config, { ...getClientLogContext(), ...line, level, ...(dropped ? { dropped } : {}) });
+      const trail = isError && crumbs.length ? { breadcrumbs: crumbs.splice(0) } : {};
+      send(config, { ...getClientLogContext(), ...line, level, ...(dropped ? { dropped } : {}), ...trail });
       dropped = 0;
     } catch {
       // Logging must never break the app.

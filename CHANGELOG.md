@@ -4,6 +4,11 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Added
+
+- `clientLogs.breadcrumbs`, off by default: the browser sends the last lines before an error with it, as `breadcrumbs`, including lines below `level`, which it does not print or send on their own.
+- CI checks the package on Deno, Bun and Cloudflare Workers (workerd), next to Node.js.
+
 ## 0.3.0 - 2026-12-21
 
 ### Added

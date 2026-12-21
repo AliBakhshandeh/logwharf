@@ -187,3 +187,16 @@ test("adds context fields, samples by level, and prints the level name", async (
   );
   await page.context().close();
 });
+
+test("with breadcrumbs, the route logs the lines that came before an error", async () => {
+  const page = await openPage({ level: "error", clientLogs: { breadcrumbs: 5 } });
+  await log(page, "debug", "opened cart");
+  await log(page, "info", "added item");
+  await log(page, "error", "pay failed");
+  await until(() => lines.length === 1, "the error line");
+  assert.deepEqual(
+    lines[0]?.breadcrumbs.map((line: Line) => [line.level, line.msg]),
+    [["debug", "opened cart"], ["info", "added item"]],
+  );
+  await page.context().close();
+});

@@ -36,7 +36,9 @@ export function createLogger(config: LoggerConfig, { streams = [], context }: Cr
   };
 
   if (typeof window !== "undefined") {
-    return pino({ level, browser: { asObject: true, serialize: true, write: createBrowserWriter(config, redact, readContext) } });
+    // Breadcrumbs need the lines below `level` too: the writer keeps them and does not print or send them.
+    const lowest = config.clientLogs.breadcrumbs > 0 ? "trace" : level;
+    return pino({ level: lowest, browser: { asObject: true, serialize: true, write: createBrowserWriter(config, redact, readContext) } });
   }
 
   // Edge runtimes get pino's browser build: no `destination`, no `base`, and levels as numbers.

@@ -37,6 +37,11 @@ export type LoggerConfig = {
     offlineQueue: number;
     /** Browser: share of the lines of a level that are sent, from `0` to `1`. A level not listed sends all. */
     sampleRates: Partial<Record<LogLevel, number>>;
+    /**
+     * Browser: how many of the last lines before an error are sent with it, as `breadcrumbs`. `0`, the default, keeps none.
+     * On, lines below `level` are kept for this too, without being printed or sent.
+     */
+    breadcrumbs: number;
   };
 };
 
@@ -50,6 +55,7 @@ export type LoggerConfigInput = Omit<Partial<LoggerConfig>, "clientLogs"> & {
     allowedOrigins?: "*" | string[];
     offlineQueue?: number;
     sampleRates?: Partial<Record<LogLevel, number>>;
+    breadcrumbs?: number;
   };
 };
 

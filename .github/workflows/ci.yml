@@ -41,3 +41,26 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run test:browser
+
+  # The same scenario on Deno, Bun and Cloudflare Workers (workerd), next to Node.js.
+  runtimes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: 2.9.9
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+      - run: npm ci
+      - run: node test/runtimes/smoke.ts
+      - run: deno run -A test/runtimes/smoke.ts
+      - run: bun test/runtimes/smoke.ts
+      # Not a dev dependency: it downloads workerd, which only this job needs.
+      - run: npm install --no-save miniflare@5.20261216.0
+      - run: node test/runtimes/workers.mjs

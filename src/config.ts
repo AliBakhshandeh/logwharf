@@ -21,6 +21,7 @@ export const DEFAULT_LOGGER_CONFIG: LoggerConfig = {
     allowedOrigins: "*",
     offlineQueue: 20,
     sampleRates: {},
+    breadcrumbs: 0,
   },
 };
 
@@ -40,6 +41,7 @@ export function defineLoggerConfig(input: LoggerConfigInput = {}): LoggerConfig 
       allowedOrigins: input.clientLogs?.allowedOrigins ?? d.clientLogs.allowedOrigins,
       offlineQueue: input.clientLogs?.offlineQueue ?? d.clientLogs.offlineQueue,
       sampleRates: { ...d.clientLogs.sampleRates, ...input.clientLogs?.sampleRates },
+      breadcrumbs: input.clientLogs?.breadcrumbs ?? d.clientLogs.breadcrumbs,
     },
   };
 }

@@ -66,6 +66,16 @@ npx playwright install chromium
 npm run test:browser
 ```
 
+`test/runtimes/` runs one scenario on other runtimes. CI runs it on Deno, Bun and Cloudflare Workers:
+
+```sh
+node test/runtimes/smoke.ts
+deno run -A test/runtimes/smoke.ts
+bun test/runtimes/smoke.ts
+```
+
+For Workers, `npm install --no-save miniflare@5.20261216.0`, then `node test/runtimes/workers.mjs`.
+
 The Loki integration test is skipped unless `LOKI_URL` is set. CI always runs it.
 
 ```sh
