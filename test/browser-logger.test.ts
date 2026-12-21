@@ -153,3 +153,33 @@ test("sends only the share of a level that sampleRates allows, and still prints 
   assert.equal(beacons.length, 2);
   assert.equal(printed.length, 3);
 });
+
+test("sends no breadcrumbs by default, and keeps the logger's level", () => {
+  const plain = createLogger(defineLoggerConfig({ level: "warn" }));
+  plain.debug({ msg: "step" });
+  plain.error({ msg: "boom" });
+  assert.equal(plain.level, "warn");
+  assert.deepEqual(printed.map((line) => line.msg), ["boom"]);
+});
+
+test("with breadcrumbs, sends the last lines before an error, and keeps lines below level out of the console", async () => {
+  const withCrumbs = createLogger(defineLoggerConfig({ level: "warn", clientLogs: { breadcrumbs: 2 } }));
+  withCrumbs.debug({ msg: "opened cart", password: "p" });
+  withCrumbs.info({ msg: "added item" });
+  withCrumbs.warn({ msg: "slow price" });
+  assert.deepEqual(printed.map((line) => line.msg), ["slow price"]);
+  assert.equal(beacons.length, 1);
+
+  withCrumbs.error({ msg: "pay failed" });
+  const body = await sent();
+  assert.deepEqual(
+    body.breadcrumbs.map((line: Line) => [line.level, line.msg]),
+    [["info", "added item"], ["warn", "slow price"]],
+  );
+  withCrumbs.error({ msg: "again" });
+  assert.equal((await sent()).breadcrumbs, undefined);
+
+  withCrumbs.debug({ msg: "secret step", password: "p" });
+  withCrumbs.fatal({ msg: "down" });
+  assert.equal((await sent()).breadcrumbs[0].password, "[REDACTED]");
+});

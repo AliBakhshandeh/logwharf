@@ -321,6 +321,7 @@ Then open <http://localhost:3001/d/app-logs>.
 | `clientLogs.allowedOrigins` | `"*"` | route: the sites whose pages may send logs; set it in production |
 | `clientLogs.offlineQueue` | `20` | browser: lines kept while offline and sent when it is back |
 | `clientLogs.sampleRates` | `{}` | browser: share of each level that is sent, such as `{ info: 0.1 }` |
+| `clientLogs.breadcrumbs` | `0` | browser: the last lines before an error, sent with it; off by default |
 
 Functions go in the second argument of `configureLogger`, or in the props of `LogwharfProvider`: `context` returns fields for every line, such as the release, the user or the request id, on the server and in the browser; `streams` adds outputs such as [Loki](#send-logs-to-grafana).
 

@@ -229,6 +229,7 @@ type LoggerConfig = {
     allowedOrigins: "*" | string[];
     offlineQueue: number;
     sampleRates: Partial<Record<LogLevel, number>>;
+    breadcrumbs: number;
   };
 };
 

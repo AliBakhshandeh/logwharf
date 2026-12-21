@@ -75,6 +75,8 @@ Each call at or above `level`:
 
 Edge runtimes, such as Next.js middleware or Cloudflare Workers, get pino's browser build. logwharf detects this (no `window`, no `pino.destination`) and writes the **same JSON line** with `console.log`, with the same redaction, and to the same extra streams.
 
+CI runs the same check on Node.js, Deno, Bun and workerd, the runtime of Cloudflare Workers: a server line, and a browser line through the route.
+
 ## Levels
 
 `trace`, `debug`, `info`, `warn`, `error`, `fatal`. Only calls at or above `level` are written, and in the browser only those are sent. The default is `error`, because `info` from every browser can be a lot of traffic.

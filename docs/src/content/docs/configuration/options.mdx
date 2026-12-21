@@ -23,6 +23,7 @@ configureLogger({
     allowedOrigins: "*",
     offlineQueue: 20,
     sampleRates: {},
+    breadcrumbs: 0,
   },
 });
 ```
@@ -44,6 +45,7 @@ The package reads no environment variable. Read them yourself and pass the value
 | [`clientLogs.allowedOrigins`](#clientlogsallowedorigins) | `"*"` or `string[]` | `"*"` |
 | [`clientLogs.offlineQueue`](#clientlogsofflinequeue) | `number` | `20` |
 | [`clientLogs.sampleRates`](#clientlogssamplerates) | `{ [level]: number }` | `{}` |
+| [`clientLogs.breadcrumbs`](#clientlogsbreadcrumbs) | `number` | `0` |
 
 Functions are not options: they go in the second argument of `configureLogger`, such as [`context`](/logwharf/reference/logwharf/#request-id-and-trace-id).
 
@@ -137,6 +139,26 @@ configureLogger({ level: "info", clientLogs: { sampleRates: { info: 0.1, warn: 0
 ```
 
 Use it when many users make many `info` lines. Leave `error` out, so every error arrives. Sampling happens before the [rate limit](/logwharf/configuration/client-limits/#rate-limit), so lines left out do not count against it.
+
+## `clientLogs.breadcrumbs`
+
+Browser only, and off by default. How many of the last lines before an error are sent with it. With `0`, the default, nothing changes.
+
+```ts
+configureLogger({ level: "error", clientLogs: { breadcrumbs: 10 } });
+```
+
+With it on, the browser keeps the last lines of every level below `error`, including the levels below `level`. It does not print or send those. When an `error` or `fatal` line is sent, it carries them as `breadcrumbs`, oldest first, and the list starts again:
+
+```json
+{"level":"error","msg":"[client] payment failed","breadcrumbs":[{"level":"debug","msg":"opened cart","time":1797841784990},{"level":"info","msg":"added item","time":1797841785002}],"source":"browser"}
+```
+
+So you see what the user did before the error, without paying for every `info` line.
+
+- Each breadcrumb is redacted like any line, and holds the fields of its call.
+- The route keeps at most [`limits.maxArrayItems`](/logwharf/configuration/client-limits/) breadcrumbs, 20 by default. A line over `limits.maxBodyBytes` is cut down to its message and error, without them.
+- Every log call below `level` is now built, which costs a little time. `logger.level` reports `trace`, because the logger has to see every line.
 
 ## `defineLoggerConfig`
 
