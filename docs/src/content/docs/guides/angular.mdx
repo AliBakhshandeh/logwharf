@@ -123,7 +123,12 @@ import express from "express";
 import { configureLogger } from "logwharf";
 import { createClientLogHandler } from "logwharf/server";
 
-configureLogger({ service: "web", level: "warn" });
+configureLogger({
+  service: "web",
+  level: "warn",
+  // The site whose pages send logs, and its dev server: pages of other sites get 403.
+  clientLogs: { allowedOrigins: ["https://app.example.com", "http://localhost:4200"] },
+});
 const handleClientLog = createClientLogHandler();
 
 const app = express();

@@ -49,7 +49,7 @@ The site can stay static (the default `output`): only the route opts out of prer
 import { configureLogger } from "logwharf";
 
 // Server code imports this file too when it renders islands: configure the browser only.
-if (!import.meta.env.SSR) configureLogger({ service: "shop", level: "warn" });
+if (!import.meta.env.SSR) configureLogger({ service: "shop", level: "warn", clientLogs: { captureErrors: true } });
 
 export { logger } from "logwharf";
 ```
@@ -65,7 +65,12 @@ The `import.meta.env.SSR` check matters for islands: Astro also renders them on 
 import { defineMiddleware } from "astro:middleware";
 import { configureLogger } from "logwharf";
 
-configureLogger({ service: "shop", level: "warn" });
+configureLogger({
+  service: "shop",
+  level: "warn",
+  // Your site and its dev server: pages of other sites get 403.
+  clientLogs: { allowedOrigins: ["https://shop.example.com", "http://localhost:4321"] },
+});
 
 export const onRequest = defineMiddleware((_context, next) => next());
 ```
@@ -90,7 +95,7 @@ Astro passes a standard `Request`, so the handler takes it as is. With no `clien
 
 ## Log uncaught errors
 
-Load the config in the layout, and listen for errors that nothing catches:
+Load the config in the layout. With `captureErrors` on, it logs the errors that nothing catches:
 
 ```astro
 ---
@@ -99,15 +104,7 @@ Load the config in the layout, and listen for errors that nothing catches:
 <html lang="en">
   <head>
     <script>
-      import { errorToLogContext } from "logwharf";
-      import { logger } from "../lib/logger";
-
-      window.addEventListener("error", (event) => {
-        logger.error({ msg: "uncaught error", error: errorToLogContext(event.error) });
-      });
-      window.addEventListener("unhandledrejection", (event) => {
-        logger.error({ msg: "unhandled rejection", error: errorToLogContext(event.reason) });
-      });
+      import "../lib/logger";
     </script>
   </head>
   <body>
@@ -116,10 +113,10 @@ Load the config in the layout, and listen for errors that nothing catches:
 </html>
 ```
 
-Astro bundles the `<script>` and adds it once per page, however many times the layout or component appears. `error` catches an error thrown in a click handler; `unhandledrejection` catches a rejected promise that nothing awaits. A thrown click handler lands in the server log as:
+Astro bundles the `<script>` and adds it once per page, however many times the layout or component appears. `captureErrors` catches an error thrown in a click handler, and a rejected promise that nothing awaits. A thrown click handler lands in the server log as:
 
 ```json
-{"level":"error","time":1797767390532,"service":"shop","client":{"userAgent":"...","device":"desktop",...},"error":{"name":"Error","message":"pay click failed","stack":"Error: pay click failed\n    at HTMLButtonElement.<anonymous> (...)"},"msg":"[client] uncaught error","source":"browser"}
+{"level":"error","time":1797767390532,"service":"shop","client":{"userAgent":"...","device":"desktop",...},"uncaught":"error","error":{"name":"Error","message":"pay click failed","stack":"Error: pay click failed\n    at HTMLButtonElement.<anonymous> (...)"},"msg":"[client] Uncaught error","source":"browser"}
 ```
 
 ## Log from a page or an island

@@ -28,10 +28,10 @@ Next.js runs this file in the browser before the app becomes interactive, so eve
 // instrumentation-client.ts
 import { configureLogger } from "logwharf";
 
-configureLogger({ service: "shop", level: "warn" });
+configureLogger({ service: "shop", level: "warn", clientLogs: { captureErrors: true } });
 ```
 
-It ends up in the browser bundle, so it must never hold a secret.
+`captureErrors` also logs the errors that nothing catches, such as one thrown in an `onClick`. The file ends up in the browser bundle, so it must never hold a secret.
 
 <Aside>
 `instrumentation-client.ts` needs Next.js 15.3 or newer. On older versions, wrap the app in [`LogwharfProvider`](/logwharf/reference/react/) in `app/layout.tsx` instead.
@@ -46,7 +46,12 @@ Next.js calls `register()` once per server runtime, before the first request.
 import { configureLogger } from "logwharf";
 
 export function register() {
-  configureLogger({ service: "shop", level: "warn" });
+  configureLogger({
+    service: "shop",
+    level: "warn",
+    // Your site and its dev server: pages of other sites get 403.
+    clientLogs: { allowedOrigins: ["https://shop.example.com", "http://localhost:3000"] },
+  });
 }
 ```
 
@@ -71,6 +76,20 @@ import { logger } from "logwharf";
 // A server component, a route handler, a server action, a client component:
 logger.warn({ msg: "stock is low", productId });
 ```
+
+## Add the release
+
+Fields that only the browser knows go in `context`, a function that is read for every line:
+
+```ts
+// instrumentation-client.ts
+configureLogger(
+  { service: "shop", level: "warn", clientLogs: { captureErrors: true } },
+  { context: () => ({ release: process.env.NEXT_PUBLIC_RELEASE }) },
+);
+```
+
+On the server, `context` can add the request id or the trace id: see [Request id and trace id](/logwharf/reference/logwharf/#request-id-and-trace-id).
 
 ## `basePath`
 

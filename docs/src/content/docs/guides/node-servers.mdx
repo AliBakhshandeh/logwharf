@@ -14,7 +14,12 @@ import { Hono } from "hono";
 import { configureLogger } from "logwharf";
 import { createClientLogHandler } from "logwharf/server";
 
-configureLogger({ service: "api", level: "warn" });
+configureLogger({
+  service: "api",
+  level: "warn",
+  // The sites whose pages send logs, and their dev server: pages of other sites get 403.
+  clientLogs: { allowedOrigins: ["https://app.example.com", "http://localhost:5173"] },
+});
 const handleClientLog = createClientLogHandler();
 
 const app = new Hono();
@@ -30,7 +35,12 @@ import { createServer } from "node:http";
 import { configureLogger } from "logwharf";
 import { createClientLogHandler } from "logwharf/server";
 
-configureLogger({ service: "api", level: "warn" });
+configureLogger({
+  service: "api",
+  level: "warn",
+  // The sites whose pages send logs, and their dev server: pages of other sites get 403.
+  clientLogs: { allowedOrigins: ["https://app.example.com", "http://localhost:5173"] },
+});
 const handleClientLog = createClientLogHandler();
 
 createServer(async (req, res) => {

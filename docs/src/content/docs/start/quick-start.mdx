@@ -234,7 +234,7 @@ You never write a logger file. You configure the package once in each runtime, a
    mount(App, { target: document.getElementById("app")! });
    ```
 
-2. **Log component errors** with `<svelte:boundary onerror>` and the `window` listeners, and **receive the logs** on your backend. See [Svelte](/logwharf/guides/svelte/).
+2. **Log component errors** with `<svelte:boundary onerror>` and `captureErrors`, and **receive the logs** on your backend. See [Svelte](/logwharf/guides/svelte/).
 
 </Steps>
 
@@ -324,7 +324,7 @@ You never write a logger file. You configure the package once in each runtime, a
    render(() => <App />, document.getElementById("root")!);
    ```
 
-2. **Log component errors** with `<Errored>` and the `window` listeners, and **receive the logs** on your backend. See [Solid](/logwharf/guides/solid/).
+2. **Log component errors** with `<Errored>` and `captureErrors`, and **receive the logs** on your backend. See [Solid](/logwharf/guides/solid/).
 
 </Steps>
 
@@ -380,19 +380,16 @@ You never write a logger file. You configure the package once in each runtime, a
 
 <Steps>
 
-1. **Configure the browser** at the top of the entry file, and log uncaught errors with two `window` listeners.
+1. **Configure the browser** at the top of the entry file, and log uncaught errors with `captureErrors`.
 
    ```js
    // src/main.js
-   import { configureLogger, errorToLogContext, logger } from "logwharf";
+   import { configureLogger } from "logwharf";
 
-   configureLogger({ service: "web", level: "warn", clientLogs: { path: "https://api.example.com/client-logs" } });
-
-   window.addEventListener("error", (event) => {
-     logger.error({ msg: "uncaught error", error: errorToLogContext(event.error) });
-   });
-   window.addEventListener("unhandledrejection", (event) => {
-     logger.error({ msg: "unhandled promise rejection", error: errorToLogContext(event.reason) });
+   configureLogger({
+     service: "web",
+     level: "warn",
+     clientLogs: { path: "https://api.example.com/client-logs", captureErrors: true },
    });
    ```
 
@@ -446,6 +443,14 @@ On the server, this writes one JSON line to stdout. In the browser, it prints th
 <Aside type="tip">
 Keep `msg` a fixed text and put the variable parts in fields, so you can find every line of one kind. More in [Logging well](/logwharf/guides/logging-well/).
 </Aside>
+
+## Before production
+
+- Set [`clientLogs.allowedOrigins`](/logwharf/configuration/options/#clientlogsallowedorigins) in the server config, so that pages of other sites cannot write to your log.
+- Set [`clientLogs.captureErrors`](/logwharf/configuration/options/#clientlogscaptureerrors) to `true` in the browser config, to log the errors that nothing catches.
+- Add the release to every line with [`context`](/logwharf/reference/logwharf/#request-id-and-trace-id), to know which build a line came from.
+
+The [framework guides](/logwharf/guides/nextjs/) show each one in place.
 
 ## Next steps
 

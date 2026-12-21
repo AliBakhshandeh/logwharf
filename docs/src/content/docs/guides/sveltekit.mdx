@@ -47,7 +47,12 @@ import type { ServerInit } from "@sveltejs/kit/hooks";
 import { configureLogger } from "logwharf";
 
 export const init: ServerInit = () => {
-  configureLogger({ service: "shop", level: "warn" });
+  configureLogger({
+    service: "shop",
+    level: "warn",
+    // Your site and its dev server: pages of other sites get 403.
+    clientLogs: { allowedOrigins: ["https://shop.example.com", "http://localhost:5173"] },
+  });
 };
 ```
 
@@ -88,7 +93,7 @@ The same `logger` works in `+page.server.ts`, `+server.ts` and the hooks.
 
 ## Log errors
 
-SvelteKit sends the errors it catches to `handleError`, one in each hooks file. Event handlers are not part of it, so log those from `window`:
+SvelteKit sends the errors it catches to `handleError`, one in each hooks file. Event handlers are not part of it, so turn on `captureErrors` for those:
 
 ```ts
 // src/hooks.client.ts
@@ -96,14 +101,7 @@ import type { ClientInit, HandleClientError } from "@sveltejs/kit/hooks";
 import { configureLogger, errorToLogContext, logger } from "logwharf";
 
 export const init: ClientInit = () => {
-  configureLogger({ service: "shop", level: "warn" });
-
-  window.addEventListener("error", (event) => {
-    logger.error({ msg: "uncaught error", error: errorToLogContext(event.error) });
-  });
-  window.addEventListener("unhandledrejection", (event) => {
-    logger.error({ msg: "unhandled rejection", error: errorToLogContext(event.reason) });
-  });
+  configureLogger({ service: "shop", level: "warn", clientLogs: { captureErrors: true } });
 };
 
 export const handleError: HandleClientError = ({ kind, error, event }) => {
@@ -117,7 +115,12 @@ import type { HandleServerError, ServerInit } from "@sveltejs/kit/hooks";
 import { configureLogger, errorToLogContext, logger } from "logwharf";
 
 export const init: ServerInit = () => {
-  configureLogger({ service: "shop", level: "warn" });
+  configureLogger({
+    service: "shop",
+    level: "warn",
+    // Your site and its dev server: pages of other sites get 403.
+    clientLogs: { allowedOrigins: ["https://shop.example.com", "http://localhost:5173"] },
+  });
 };
 
 export const handleError: HandleServerError = ({ kind, error, event }) => {

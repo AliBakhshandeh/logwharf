@@ -17,7 +17,10 @@ Either at the top of the entry file:
 // src/main.tsx
 import { configureLogger } from "logwharf";
 
-configureLogger({ service: "web", level: "warn", clientLogs: { path: "https://api.example.com/client-logs" } });
+configureLogger(
+  { service: "web", level: "warn", clientLogs: { path: "https://api.example.com/client-logs", captureErrors: true } },
+  { context: () => ({ release: import.meta.env.VITE_RELEASE }) },
+);
 ```
 
 or with the provider at the root:
@@ -26,13 +29,16 @@ or with the provider at the root:
 import { LogwharfProvider } from "logwharf/react";
 
 root.render(
-  <LogwharfProvider config={{ service: "web", clientLogs: { path: "https://api.example.com/client-logs" } }}>
+  <LogwharfProvider
+    config={{ service: "web", level: "warn", clientLogs: { path: "https://api.example.com/client-logs", captureErrors: true } }}
+    context={() => ({ release: import.meta.env.VITE_RELEASE })}
+  >
     <App />
   </LogwharfProvider>,
 );
 ```
 
-Both do the same. Call `configureLogger` before anything logs; code that runs at import time, before the call, uses the defaults.
+Both do the same. `captureErrors` logs the errors that nothing catches, such as one thrown in an `onClick`. `context` adds its fields, here the release, to every line. Call `configureLogger` before anything logs; code that runs at import time, before the call, uses the defaults.
 
 ## Choose where the lines go
 
