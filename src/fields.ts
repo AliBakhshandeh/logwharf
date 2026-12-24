@@ -12,13 +12,30 @@ import type {
 
 const MAX_CAUSES = 3;
 
+function describeNestedErrors(errors: ErrorLogContext["errors"], causesLeft: number): ErrorLogContext["errors"] {
+  if (!Array.isArray(errors)) return errors;
+  return errors.map((item: unknown) => {
+    if (!(item instanceof Error)) return item;
+    return causesLeft === 0 ? { name: item.name, message: item.message } : describeError(item, causesLeft - 1);
+  });
+}
+
 function describeError(error: unknown, causesLeft: number): ErrorLogContext {
-  if (!(error instanceof Error)) {
+  if (typeof error !== "object" || error === null) {
     return { name: "UnknownError", message: typeof error === "string" ? error : "Unknown error" };
   }
-  const { name, message, stack, status, code, errno, syscall, errors } = error as Error & ErrorLogContext;
-  const cause = error.cause === undefined || causesLeft === 0 ? undefined : describeError(error.cause, causesLeft - 1);
-  return { name, message, stack, status, code, errno, syscall, errors, cause };
+  const { name, message, stack, status, code, errno, syscall, errors, cause } = error as Partial<ErrorLogContext>;
+  return {
+    name: typeof name === "string" ? name : "UnknownError",
+    message: typeof message === "string" ? message : "Unknown error",
+    stack,
+    status,
+    code,
+    errno,
+    syscall,
+    errors: describeNestedErrors(errors, causesLeft),
+    cause: cause === undefined || causesLeft === 0 ? undefined : describeError(cause, causesLeft - 1),
+  };
 }
 
 /** Plain fields of an error. An Error under a key of your own (`{ error }`) would be written as `{}`. */

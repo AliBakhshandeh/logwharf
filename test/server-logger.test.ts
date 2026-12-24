@@ -64,3 +64,23 @@ test("writes the line without the context when the context function throws", () 
   logger.error({ msg: "still here" });
   assert.equal(JSON.parse(lines[0] ?? "null").msg, "still here");
 });
+
+test("never throws when a stream or a getter throws, and still writes to the other streams", () => {
+  const lines: string[] = [];
+  const failingStream = {
+    write: () => {
+      throw new Error("bad stream");
+    },
+  };
+  const logger = createLogger(defineLoggerConfig(), { streams: [failingStream, { write: (line) => void lines.push(line) }, failingStream] });
+  assert.doesNotThrow(() => logger.error("first"));
+  assert.doesNotThrow(() => logger.child({ requestId: "r1" }).fatal("second"));
+  assert.deepEqual(lines.map((line) => JSON.parse(line).msg), ["first", "second"]);
+
+  const fieldsWithFailingGetter = {
+    get orderId() {
+      throw new Error("bad getter");
+    },
+  };
+  assert.doesNotThrow(() => logger.error(fieldsWithFailingGetter, "third"));
+});

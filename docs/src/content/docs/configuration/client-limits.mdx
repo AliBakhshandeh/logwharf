@@ -33,7 +33,7 @@ configureLogger({
 
 ### When a line is too large in the browser
 
-The browser measures the line in bytes before sending. If it is larger than `maxBodyBytes`, it sends a smaller line instead: `level`, `msg`, `type`, `stack`, `error`, `err`, `client`, `dropped`, `repeated` and `delayedMs`, each cut down with the limits above, plus `truncated: true`. Other fields are dropped. So you usually keep the message and the error, and lose the extras.
+The browser measures the line in bytes before sending. If it is larger than `maxBodyBytes`, it first drops the oldest [breadcrumbs](/logwharf/configuration/options/#clientlogsbreadcrumbs). If the line is still too large, it sends a smaller one instead: `level`, `msg`, `type`, `stack`, `error`, `err`, `client`, `dropped`, `repeated` and `delayedMs`, each cut down with the limits above, plus `truncated: true`. Other fields are dropped. So you usually keep the message and the error, and lose the extras.
 
 Each `stack` may keep up to `maxStackLength` characters, at the top level, in `error`, `err` and their `cause` chains. With the defaults, a cut-down line with several long stacks can still pass `maxBodyBytes`. The route then answers `413` and the line is lost. Raise `maxBodyBytes` or lower `maxStackLength` if that matters to you.
 

@@ -110,7 +110,7 @@ export type ErrorLogContext = {
   code?: string;
   errno?: string | number;
   syscall?: string;
-  errors?: Record<string, string[]>;
+  errors?: Record<string, string[]> | unknown[];
   cause?: ErrorLogContext;
 };
 
