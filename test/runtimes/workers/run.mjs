@@ -1,5 +1,5 @@
-// Runs the scenario in workerd, the runtime of Cloudflare Workers. CI installs miniflare for it:
-// `npm install --no-save miniflare@5.20261216.0 && node test/runtimes/workers.mjs`.
+// Runs the scenario in workerd, the runtime of Cloudflare Workers. miniflare has its own lockfile here:
+// `npm ci --prefix test/runtimes/workers && node test/runtimes/workers/run.mjs`.
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
@@ -15,7 +15,7 @@ const worker = await build({
           return Response.json(result);
         },
       };`,
-    resolveDir: fileURLToPath(new URL(".", import.meta.url)),
+    resolveDir: fileURLToPath(new URL("..", import.meta.url)),
     loader: "ts",
   },
   bundle: true,

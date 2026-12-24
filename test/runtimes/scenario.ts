@@ -1,4 +1,4 @@
-// The same checks on every runtime: Node.js, Deno, Bun (`smoke.ts`) and Cloudflare Workers (`workers.mjs`).
+// The same checks on every runtime: Node.js, Deno, Bun (`smoke.ts`) and Cloudflare Workers (`workers/run.mjs`).
 import { configureLogger, logger } from "../../src/index.ts";
 import { createClientLogHandler } from "../../src/server/index.ts";
 
