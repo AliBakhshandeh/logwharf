@@ -128,3 +128,22 @@ test("the route applies mapStack to the stacks of a line, and keeps them when it
     [["src:1", "src:2"], ["min:1", "min:2"]],
   );
 });
+
+test("logRequests logs the errors of Next.js redirect() and notFound() with their status, and throws them again", async () => {
+  const { calls, logger } = fakeLogger();
+  const digests = ["NEXT_REDIRECT;replace;/login?next=a;b;307;", "NEXT_HTTP_ERROR_FALLBACK;404", "NEXT_NOT_FOUND", "1234567"];
+  for (const digest of digests) {
+    const thrownError = Object.assign(new Error("thrown"), { digest });
+    const handle = logRequests(
+      async () => {
+        throw thrownError;
+      },
+      { logger },
+    );
+    await assert.rejects(handle(new Request("http://localhost/account")), thrownError);
+  }
+  assert.deepEqual(
+    calls.map(([level, fields]) => [level, fields.status, "error" in fields]),
+    [["info", 307, false], ["warn", 404, false], ["warn", 404, false], ["error", 500, true]],
+  );
+});
