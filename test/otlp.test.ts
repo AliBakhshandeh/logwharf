@@ -61,7 +61,7 @@ test("retries a 503, and sends a line that is not JSON as its body", async (t) =
   assert.match(errors[0] ?? "", /503, will retry/);
   await stream.flush();
   const records = requests[1]?.body.resourceLogs[0].scopeLogs[0].logRecords;
-  assert.deepEqual([records[0].timeUnixNano, records[0].severityNumber, records[1].body], ["1000000", 17, { stringValue: "plain text" }]);
+  assert.deepEqual([records[0].severityNumber, records[1].body], [17, { stringValue: "plain text" }]);
 });
 
 test("takes ids in capitals, keeps other ids as attributes, and keeps a msg that is not text", async (t) => {
@@ -92,4 +92,14 @@ test("sends a whole number that does not fit 64 bits as a double", async (t) => 
     { key: "b", value: { doubleValue: -1e19 } },
     { key: "c", value: { intValue: "42" } },
   ]);
+});
+
+test("fields named time and level do not change the timestamp or the severity", async (t) => {
+  const { stream, requests } = await setup(t);
+  const logger = createLogger(defineLoggerConfig({ level: "info" }), { streams: [stream] });
+  logger.warn({ time: 12.5, level: "user-7" }, "m");
+  await stream.flush();
+  const record = requests[0]?.body.resourceLogs[0].scopeLogs[0].logRecords[0];
+  assert.deepEqual([record.severityText, record.severityNumber], ["warn", 13]);
+  assert.match(record.timeUnixNano, /^\d{19}$/);
 });

@@ -53,8 +53,8 @@ A failed request is sent again with backoff, up to 30 seconds, on a network erro
 
 | Line | Log record |
 |---|---|
-| `time` | `timeUnixNano` |
-| `level` | `severityText`, and `severityNumber`: `trace` 1, `debug` 5, `info` 9, `warn` 13, `error` 17, `fatal` 21 |
+| the moment the stream receives the line | `timeUnixNano` |
+| the level of the log call | `severityText`, and `severityNumber`: `trace` 1, `debug` 5, `info` 9, `warn` 13, `error` 17, `fatal` 21 |
 | `msg` | `body`; a `msg` that is not text is written as JSON |
 | `trace_id` or `traceId`, `span_id` or `spanId` | `traceId` and `spanId`, when they are hex of the right length: the backend links the line to its trace. Any other id stays in `attributes` |
 | every other field | `attributes`, with nested objects and arrays kept |

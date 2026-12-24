@@ -103,3 +103,7 @@ export const reporter = (onError: (error: Error) => void) => (message: string) =
     // Logging must never break the app.
   }
 };
+
+const LEVEL_AT_LINE_START = /^\{"level":"(trace|debug|info|warn|error|fatal)"/;
+
+export const readLineLevel = (line: string): string | undefined => LEVEL_AT_LINE_START.exec(line)?.[1];
