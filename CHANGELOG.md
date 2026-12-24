@@ -4,6 +4,10 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Fixed
+
+- `logRequests` logs the errors that Next.js `redirect()` and `notFound()` throw with their own status, such as `307` at `info`, not as a `500` with a stack.
+
 ## 0.4.0 - 2026-12-21
 
 ### Added
