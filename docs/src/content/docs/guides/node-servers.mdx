@@ -49,7 +49,8 @@ createServer(async (req, res) => {
   const response = await handleClientLog(
     new Request(`http://${req.headers.host}${req.url}`, {
       method: "POST",
-      headers: req.headers as Record<string, string>,
+      // The rate limit counts per address. Behind a proxy, pass `req.headers` as they are: the proxy writes this header.
+      headers: { ...req.headers, "x-forwarded-for": req.socket.remoteAddress ?? "unknown" } as Record<string, string>,
       body: req as unknown as ReadableStream,
       duplex: "half",
     } as RequestInit),
@@ -57,6 +58,8 @@ createServer(async (req, res) => {
   res.writeHead(response.status, { "content-type": "application/json" }).end(await response.text());
 }).listen(3000);
 ```
+
+The `x-forwarded-for` line is for a server that browsers reach directly: without it, a client can write that header itself and avoid the [rate limit](/logwharf/configuration/client-limits/#who-is-a-client). Behind a proxy, remove the line, or all users share the address of the proxy.
 
 Express, Fastify and Koa work the same way: build a `Request` from their request, then send the `Response` status and body back.
 

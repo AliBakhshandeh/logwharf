@@ -4,6 +4,19 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Fixed
+
+- Redaction finds a password with `@`, `#`, `/` or `?` in a URL, such as `postgres://user:p#ss@host`, and secret parameters inside an encoded URL, such as `?next=%2Fcb%3Ftoken%3D…`. Before, they were logged in full or in part.
+- `createOtlpStream` sends a whole number too large for 64 bits, such as `1e30`, as a double. Before, a collector could refuse the whole batch because of one such number, which any browser can send.
+- The plain Node.js example passes the address of the socket to the rate limit. Before, a client of a server without a proxy could avoid the limit with its own `x-forwarded-for`. If you copied the example and have no proxy, change your code:
+
+  ```ts
+  // Before
+  headers: req.headers as Record<string, string>,
+  // After
+  headers: { ...req.headers, "x-forwarded-for": req.socket.remoteAddress ?? "unknown" } as Record<string, string>,
+  ```
+
 ## 0.4.1 - 2026-12-24
 
 ### Fixed

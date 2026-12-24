@@ -82,3 +82,14 @@ test("keeps an endpoint that already ends with /v1/logs", async (t) => {
   await stream.flush();
   assert.equal(requests[0]?.url, "/v1/logs");
 });
+
+test("sends a whole number that does not fit 64 bits as a double", async (t) => {
+  const { stream, requests } = await setup(t);
+  stream.write('{"level":"info","msg":"m","a":1e30,"b":-1e19,"c":42}');
+  await stream.flush();
+  assert.deepEqual(requests[0]?.body.resourceLogs[0].scopeLogs[0].logRecords[0].attributes, [
+    { key: "a", value: { doubleValue: 1e30 } },
+    { key: "b", value: { doubleValue: -1e19 } },
+    { key: "c", value: { intValue: "42" } },
+  ]);
+});

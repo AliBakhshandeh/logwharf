@@ -57,7 +57,7 @@ The limiter keeps its counts in memory, **per server instance**. Ten pods allow 
 By default the client is the **last** `x-forwarded-for` entry, then `x-real-ip`, then `"unknown"`. The last entry is the one your nearest proxy wrote; earlier entries come from the client and can be forged.
 
 <Aside type="caution">
-Behind more than one proxy, such as a CDN in front of an ingress, the last entry is the address of the other proxy, and all users share one limit. Without any proxy, every request is `"unknown"`. In both cases, tell the handler who the client is.
+Behind more than one proxy, such as a CDN in front of an ingress, the last entry is the address of the other proxy, and all users share one limit. Without any proxy, a client can write the header itself, with a new value each time, and avoid the limit; the clients that send no header all share the key `"unknown"`. In both cases, tell the handler who the client is. Without a proxy, that is the address of the socket: see [plain Node.js](/logwharf/guides/node-servers/#plain-nodejs-http).
 </Aside>
 
 ```ts

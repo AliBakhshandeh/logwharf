@@ -42,7 +42,8 @@ const HEX_SPAN = /^[0-9a-f]{16}$/;
 function toAnyValue(value: unknown, depth = 0): AnyValue {
   if (typeof value === "string") return { stringValue: value };
   if (typeof value === "boolean") return { boolValue: value };
-  if (typeof value === "number") return Number.isInteger(value) ? { intValue: String(value) } : { doubleValue: value };
+  // `intValue` is a 64-bit integer: a collector refuses the whole batch for one that does not fit.
+  if (typeof value === "number") return Number.isSafeInteger(value) ? { intValue: String(value) } : { doubleValue: value };
   if (Array.isArray(value) && depth < 8) return { arrayValue: { values: value.map((item) => toAnyValue(item, depth + 1)) } };
   if (value && typeof value === "object" && depth < 8) return { kvlistValue: { values: toKeyValues(value, depth + 1) } };
   return { stringValue: value === null || value === undefined ? "" : JSON.stringify(value) };
