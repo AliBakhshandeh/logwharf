@@ -75,6 +75,11 @@ test("the rate limiter starts again with a new window and stays bounded", () => 
   assert.equal(limiter.allow("c"), true);
 });
 
+test("a limit of 0 lets nothing through", async () => {
+  const { post, lines } = setup({ rateLimit: { limit: 0 } });
+  assert.deepEqual([await post("{}"), await post("{}"), lines.length], [429, 429, 0]);
+});
+
 test("accepts any site by default, and only the listed sites when allowedOrigins is set", async () => {
   const open = setup();
   assert.equal(await open.post(JSON.stringify({ msg: "m" }), { origin: "https://other.test" }), 200);

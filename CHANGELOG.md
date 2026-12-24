@@ -4,6 +4,10 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Fixed
+
+- `clientLogs.rateLimit.limit: 0` lets no line through, on the route and in the browser. Before, one line per window passed.
+
 ## 0.4.0 - 2026-12-21
 
 ### Added
