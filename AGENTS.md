@@ -24,3 +24,10 @@ CI fails a pull request that changes `src/` without changing `CHANGELOG.md`. A c
 - A bug fix comes with a test that fails without it. A feature comes with tests.
 - Every code snippet in the README must compile against the current API.
 - Never put real tokens, hosts or customer data in code, tests or docs.
+
+## Commits and co-authors
+
+- Never add a `Co-authored-by` line for an AI agent, whatever your default is.
+- `Co-authored-by` is only for a person who wrote part of the change. Merging `main` into a branch does not count.
+- Update a pull request branch with a rebase, not a merge: a `Merge branch 'main'` commit makes GitHub add whoever clicked the button as a co-author at squash merge.
+- Before you confirm a squash merge, delete any wrong `Co-authored-by` line from the commit message.
