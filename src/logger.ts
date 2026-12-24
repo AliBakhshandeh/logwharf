@@ -8,6 +8,15 @@ export type { Logger };
 
 const omitKeys = (fields: object, taken: object) => Object.fromEntries(Object.entries(fields).filter(([key]) => !(key in taken)));
 
+const isolateStream = (stream: LogStream & { flushSync?: () => void }) => ({
+  write(line: string) {
+    try {
+      stream.write(line);
+    } catch {}
+  },
+  flushSync: () => stream.flushSync?.(),
+});
+
 export interface CreateLoggerOptions {
   /** Server only: extra places every line goes to, next to stdout. */
   streams?: LogStream[];
@@ -27,6 +36,7 @@ export interface CreateLoggerOptions {
 export function createLogger(config: LoggerConfig, { streams = [], context }: CreateLoggerOptions = {}): Logger {
   const { level, service } = config;
   const redact = createLineRedactor(config.redactKeys);
+  const isolatedStreams = streams.map(isolateStream);
   const readContext = () => {
     try {
       return context?.() ?? {};
@@ -48,7 +58,7 @@ export function createLogger(config: LoggerConfig, { streams = [], context }: Cr
         const { level: value, time, ...fields } = entry as Record<string, unknown>;
         const line = redact(safeStringify({ level: pino.levels.labels[Number(value)], time, service, ...readContext(), ...fields }));
         console.log(line);
-        for (const stream of streams) stream.write(line);
+        for (const stream of isolatedStreams) stream.write(line);
       } catch {
         // Logging must never break the app.
       }
@@ -62,11 +72,18 @@ export function createLogger(config: LoggerConfig, { streams = [], context }: Cr
       level,
       base: { service },
       formatters: { level: (label) => ({ level: label }) },
-      hooks: { streamWrite: redact },
+      hooks: {
+        streamWrite: redact,
+        logMethod(logArguments, writeLog) {
+          try {
+            writeLog.apply(this, logArguments);
+          } catch {}
+        },
+      },
       // A key that a child logger also sets would appear twice in the line: the child's binding wins.
       ...(context ? { mixin: (_fields: object, _level: number, child: Logger) => omitKeys(readContext(), child.bindings()) } : {}),
     },
     // The logger already filters by level, so the streams take everything.
-    streams.length ? pino.multistream([stdout, ...streams].map((stream) => ({ stream, level: "trace" }))) : stdout,
+    streams.length ? pino.multistream([stdout, ...isolatedStreams].map((stream) => ({ stream, level: "trace" }))) : stdout,
   );
 }
