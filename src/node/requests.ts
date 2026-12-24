@@ -14,7 +14,12 @@ export interface RequestLogOptions {
 
 type RequestStore = { requestId: string };
 
-const store = new AsyncLocalStorage<RequestStore>();
+// On globalThis, not in this module: a bundler may load this package more than once (Next.js does, for
+// `instrumentation.ts` and for the routes), and `requestContext` of one copy must see a request of another.
+const STORE = Symbol.for("logwharf.requests");
+const holder = globalThis as typeof globalThis & { [STORE]?: AsyncLocalStorage<RequestStore> };
+holder[STORE] ??= new AsyncLocalStorage<RequestStore>();
+const store = holder[STORE];
 
 /**
  * The request id of the request being handled, for `configureLogger(config, { context: requestContext })`:

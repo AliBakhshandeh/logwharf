@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { SourceMap } from "node:module";
-import { resolve, sep } from "node:path";
+import { dirname, resolve, sep } from "node:path";
 
 export interface StackMapperOptions {
   /** Folder of the built files and their `.map` files, such as `dist` (Vite) or `.next` (Next.js). */
@@ -12,6 +12,8 @@ export interface StackMapperOptions {
 // A frame position at the end of a script URL or path: Chrome's `(…/app.js:1:2)` and Firefox's `…@…/app.js:1:2`.
 const FRAME = /((?:https?:\/\/(?:[^\s()@]|\([^\s()@]*\))+)|(?:\/(?:[^\s()@:]|\([^\s()@:]*\))+))\.(m?js):(\d+):(\d+)/g;
 const MAX_MAPS = 100;
+// The last line of a built script. An inline map (`data:`) is not read.
+const MAP_COMMENT = /\/\/[#@] sourceMappingURL=([^\s:]+)\s*$/;
 
 /**
  * Turns the minified positions of a browser stack into positions in your source, with the `.map` files of your build.
@@ -22,18 +24,31 @@ export function createStackMapper({ dir, urlPrefix = "" }: StackMapperOptions): 
   const root = resolve(dir);
   const maps = new Map<string, SourceMap | null>();
 
+  const readMap = (file: string | undefined): SourceMap | null => {
+    if (!file?.startsWith(root + sep)) return null;
+    try {
+      return new SourceMap(JSON.parse(readFileSync(file, "utf8")));
+    } catch {
+      return null; // no map for this file
+    }
+  };
+
+  /** The map file that a script names in its last line: Turbopack gives the two files different names. */
+  const namedMap = (script: string): string | undefined => {
+    if (!script.startsWith(root + sep)) return undefined;
+    try {
+      const name = MAP_COMMENT.exec(readFileSync(script, "utf8").slice(-1_000))?.[1];
+      return name && resolve(dirname(script), decodeURIComponent(name));
+    } catch {
+      return undefined; // no such script
+    }
+  };
+
   /** The map of a script path, or null. The path comes from the browser, so it may not leave `dir`. */
   const mapOf = (path: string): SourceMap | null => {
     if (maps.has(path)) return maps.get(path) ?? null;
-    let map: SourceMap | null = null;
-    const file = resolve(root, `.${path}.map`);
-    if (file.startsWith(root + sep)) {
-      try {
-        map = new SourceMap(JSON.parse(readFileSync(file, "utf8")));
-      } catch {
-        map = null; // no map for this file
-      }
-    }
+    const script = resolve(root, `.${path}`);
+    const map = readMap(`${script}.map`) ?? readMap(namedMap(script));
     if (maps.size >= MAX_MAPS) maps.delete(maps.keys().next().value as string);
     maps.set(path, map);
     return map;

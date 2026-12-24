@@ -43,6 +43,16 @@ test("logRequests makes a new id for a missing or unsafe one, and logs a thrown 
   assert.match(fields?.requestId, /^[0-9a-f-]{36}$/);
 });
 
+test("requestContext of one copy of the package sees a request of another, as in a Next.js build", async () => {
+  const copy = "../src/node/requests.ts?copy"; // Node.js loads it as a module of its own
+  const other = (await import(copy)) as typeof import("../src/node/requests.ts");
+  assert.notEqual(other.requestContext, requestContext);
+  const { logger } = fakeLogger();
+  const handle = logRequests(async () => Response.json(other.requestContext()), { logger });
+  const response = await handle(new Request("http://localhost/", { headers: { "x-request-id": "r-8" } }));
+  assert.deepEqual(await response.json(), { requestId: "r-8" });
+});
+
 test("requestContext gives every line of the request its id, through the shared logger", async () => {
   configureLogger({ level: "info" }, { context: requestContext });
   const logs = captureLogs();
@@ -125,6 +135,22 @@ test("createStackMapper maps paths with [id] and (group) folders, and an encoded
     const frame = `at f (https://shop.test/${path}.js:1:1)`;
     assert.equal(mapStack(frame), frame);
   }
+});
+
+test("createStackMapper follows the map file that a script names, as in a Turbopack build, but not out of its folder", () => {
+  const root = mkdtempSync(join(tmpdir(), "logwharf-maps-"));
+  const dir = join(root, "build");
+  mkdirSync(join(dir, "chunks"), { recursive: true });
+  const sourceMap = { version: 3, sources: ["src/page.ts"], names: [], mappings: "AAAA" };
+  // Turbopack writes the map in sections.
+  writeFileSync(join(dir, "chunks", "0a-b.js.map"), JSON.stringify({ version: 3, sources: [], sections: [{ offset: { line: 0, column: 0 }, map: sourceMap }] }));
+  writeFileSync(join(root, "outside.js.map"), JSON.stringify(sourceMap));
+  writeFileSync(join(dir, "chunks", "page.js"), "f()\n\n//# sourceMappingURL=0a-b.js.map\n");
+  writeFileSync(join(dir, "chunks", "escape.js"), "f()\n//# sourceMappingURL=../../outside.js.map");
+  const mapStack = createStackMapper({ dir });
+  assert.equal(mapStack("at f (https://shop.test/chunks/page.js:1:1)"), "at f (src/page.ts:1:1)");
+  const frame = "at f (https://shop.test/chunks/escape.js:1:1)";
+  assert.equal(mapStack(frame), frame);
 });
 
 test("the route applies mapStack to the stacks of a line, and keeps them when it throws", async () => {

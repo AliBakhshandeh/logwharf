@@ -25,7 +25,7 @@ The state lives on `globalThis` under `Symbol.for("logwharf.state")`. Bundlers s
 
 ## On the server
 
-Each call writes **one JSON line to stdout**, and to every extra stream you pass to `configureLogger`, such as [Loki](/logwharf/guides/grafana/).
+Each call writes **one JSON line to stdout**, and to every extra stream you pass to `configureLogger`, such as [Loki](/logwharf/guides/grafana/). The line is on stdout before the call returns, so a crash loses none.
 
 ```json
 {"level":"warn","time":1797761098676,"service":"shop","msg":"ping from a route handler"}

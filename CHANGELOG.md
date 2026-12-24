@@ -18,6 +18,10 @@ All notable changes to this project. The format follows [Keep a Changelog](https
   ```
 - `logwharf/loki` and `logwharf/otlp`: a field named `time` or `level` in a log call no longer replaces the timestamp and the level of the line. The timestamp is now the moment the stream receives the line, and Loki's `level` label is always a level name or `unknown`.
 
+- `requestContext` works in Next.js: lines written while a route runs carry its `requestId`. Before, they had none, because Next.js loads the package once for `instrumentation.ts` and once for the routes.
+- `createStackMapper` maps the scripts of a Turbopack build, the default of Next.js 16, where the `.map` file has another name than its script.
+- A server line is on stdout before the log call returns. Before, a process that was killed lost its last lines, and the lines just before `logger.fatal` or `process.exit` could come out of order.
+
 ## 0.4.1 - 2026-12-24
 
 ### Fixed
