@@ -55,7 +55,7 @@ Each call at or above `level`:
 
 - **A route of your app** (`/api/client-logs`): with `navigator.sendBeacon`, which the browser keeps sending after the page closes. If the browser refuses the beacon, `fetch` with `keepalive: true` is used.
 - **A full URL** (`https://api.example.com/logs`): with `fetch`, `keepalive: true` and `credentials: "omit"`, because a beacon always sends cookies, which a plain CORS setup refuses.
-- **A line larger than `maxBodyBytes`** (8 KB by default) is cut down to `level`, `msg`, `error`, `err` and `client`, bounded by the [limits](/logwharf/configuration/client-limits/), with `truncated: true`. The server would refuse the full line, so it would otherwise be lost. A cut-down line with very long stacks can still be too large; then it is lost.
+- **A line larger than `maxBodyBytes`** (8 KB by default) is cut down to its message, error, `client` and counts, bounded by the [limits](/logwharf/configuration/client-limits/), with `truncated: true`. The server would refuse the full line, so it would otherwise be lost. A cut-down line with very long stacks can still be too large; then it is lost.
 - **A failed send** is ignored. The browser never shows an error, and the app never sees an exception.
 
 ## On the server, again: the route

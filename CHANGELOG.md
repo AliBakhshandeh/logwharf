@@ -4,6 +4,10 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Fixed
+
+- A browser line that is cut down to fit `limits.maxBodyBytes` keeps the `type` and `stack` of `logger.error(error)`, and the `dropped`, `repeated` and `delayedMs` counts.
+
 ## 0.4.0 - 2026-12-21
 
 ### Added

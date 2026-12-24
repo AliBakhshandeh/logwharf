@@ -90,6 +90,18 @@ test("cuts a line over the body limit instead of losing it", async () => {
   assert.equal(body.error.stack.length, 4000);
 });
 
+test("a cut line keeps the stack of a plain error and the number of dropped lines", async () => {
+  const limited = createLogger(defineLoggerConfig({ clientLogs: { rateLimit: { limit: 1, windowMs: 50 } } }));
+  limited.error("sent");
+  limited.error("held back");
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  const largeError = new TypeError("big");
+  largeError.stack = "s".repeat(9_000);
+  limited.error(largeError);
+  const body = await sent();
+  assert.deepEqual([body.msg, body.type, body.stack.length, body.dropped, body.truncated], ["big", "TypeError", 4000, 1, true]);
+});
+
 test("falls back to fetch when the beacon is refused, and swallows a failed fetch", async () => {
   const unhandled: unknown[] = [];
   process.on("unhandledRejection", (reason) => unhandled.push(reason));
