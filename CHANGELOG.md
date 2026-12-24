@@ -6,6 +6,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- An `undefined` value in `clientLogs.limits` or `clientLogs.rateLimit` keeps the default. Before, `maxBodyBytes: undefined` removed the body limit of the route.
 - On a Node.js server, a stream that throws, or a log object with a getter that throws, no longer makes the log call throw into the app. The other streams and stdout still get the line when one stream throws, on edge runtimes too.
 
 ## 0.4.0 - 2026-12-21
