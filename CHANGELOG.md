@@ -6,6 +6,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- `createStackMapper` maps scripts whose path has encoded characters or parentheses, such as the `[id]` and `(group)` folders of Next.js.
 - The browser sends the lines it kept after a failed request once a later `fetch` succeeds, not only on the `online` event. `delayedMs` counts from the first attempt when a line fails more than once.
 - `clientLogs.breadcrumbs`: the browser keeps the newest breadcrumbs up to `limits.maxArrayItems`, where the route kept the oldest. When a line is over `limits.maxBodyBytes`, the oldest breadcrumbs are dropped before any field of the error.
 - `logRequests` logs the errors that Next.js `redirect()` and `notFound()` throw with their own status, such as `307` at `info`, not as a `500` with a stack.

@@ -108,6 +108,25 @@ test("createStackMapper never reads outside its folder", async () => {
   assert.equal(createStackMapper({ dir: dist })(frame), frame);
 });
 
+test("createStackMapper maps paths with [id] and (group) folders, and an encoded path cannot leave its folder", () => {
+  const root = mkdtempSync(join(tmpdir(), "logwharf-maps-"));
+  const dir = join(root, "build");
+  const sourceMap = JSON.stringify({ version: 3, sources: ["src/page.ts"], names: [], mappings: "AAAA" });
+  for (const folder of ["[id]", "(shop)", "(.)photo"]) {
+    mkdirSync(join(dir, folder), { recursive: true });
+    writeFileSync(join(dir, folder, "page.js.map"), sourceMap);
+  }
+  writeFileSync(join(root, "outside.js.map"), sourceMap);
+  const mapStack = createStackMapper({ dir });
+  for (const folder of ["%5Bid%5D", "(shop)", "(.)photo"]) {
+    assert.equal(mapStack(`at f (https://shop.test/${folder}/page.js:1:1)`), "at f (src/page.ts:1:1)");
+  }
+  for (const path of ["%2e%2e%2foutside", "%E0%A4%A"]) {
+    const frame = `at f (https://shop.test/${path}.js:1:1)`;
+    assert.equal(mapStack(frame), frame);
+  }
+});
+
 test("the route applies mapStack to the stacks of a line, and keeps them when it throws", async () => {
   const lines: Record<string, any>[] = [];
   const config = (await import("../src/index.ts")).defineLoggerConfig({ level: "trace" });
