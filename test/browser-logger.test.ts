@@ -205,3 +205,20 @@ test("with dedupe, sends a repeated line once per window, then how many repeats 
   deduped.error({ msg: "boom", error: { message: "x" } });
   assert.equal(beacons.length, 3);
 });
+
+test("keeps the newest breadcrumbs when there are more than the route accepts", async () => {
+  const withCrumbs = createLogger(defineLoggerConfig({ clientLogs: { breadcrumbs: 5, limits: { maxArrayItems: 2 } } }));
+  for (const step of [1, 2, 3]) withCrumbs.info(`step ${step}`);
+  withCrumbs.error("boom");
+  assert.deepEqual((await sent()).breadcrumbs.map((line: Line) => line.msg), ["step 2", "step 3"]);
+});
+
+test("drops the oldest breadcrumbs, not the fields of the error, when the line is too large", async () => {
+  const withCrumbs = createLogger(defineLoggerConfig({ clientLogs: { breadcrumbs: 20 } }));
+  for (let step = 1; step <= 20; step += 1) withCrumbs.info({ note: "n".repeat(600) }, `step ${step}`);
+  withCrumbs.error({ orderId: 7 }, "boom");
+  const body = await sent();
+  assert.ok((beacons.at(-1)?.body.size ?? Infinity) <= 8192);
+  assert.deepEqual([body.orderId, body.truncated, body.breadcrumbs.at(-1).msg], [7, undefined, "step 20"]);
+  assert.ok(body.breadcrumbs.length > 1 && body.breadcrumbs.length < 20);
+});

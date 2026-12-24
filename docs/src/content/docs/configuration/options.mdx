@@ -7,7 +7,7 @@ sidebar:
 
 import { Aside } from "@astrojs/starlight/components";
 
-`configureLogger`, `LogwharfProvider` and `defineLoggerConfig` take the same object. Every option is optional; nested objects are merged key by key with the defaults.
+`configureLogger`, `LogwharfProvider` and `defineLoggerConfig` take the same object. Every option is optional; nested objects are merged key by key with the defaults, and an `undefined` value keeps the default.
 
 ```ts
 configureLogger({
@@ -159,7 +159,7 @@ With it on, the browser keeps the last lines of every level below `error`, inclu
 So you see what the user did before the error, without paying for every `info` line.
 
 - Each breadcrumb is redacted like any line, and holds the fields of its call.
-- The route keeps at most [`limits.maxArrayItems`](/logwharf/configuration/client-limits/) breadcrumbs, 20 by default. A line over `limits.maxBodyBytes` is cut down to its message and error, without them.
+- At most [`limits.maxArrayItems`](/logwharf/configuration/client-limits/) breadcrumbs are sent, 20 by default: the newest ones. If the line is over `limits.maxBodyBytes`, the oldest breadcrumbs are dropped until it fits.
 - Every log call below `level` is now built, which costs a little time. `logger.level` reports `trace`, because the logger has to see every line.
 
 ## `clientLogs.dedupe`

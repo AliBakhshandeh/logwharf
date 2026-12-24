@@ -57,6 +57,8 @@ function toBody(config: LoggerConfig, payload: Record<string, unknown>): Blob {
   const { limits } = config.clientLogs;
   const body = new Blob([safeStringify(payload)], { type: "application/json" });
   if (body.size <= limits.maxBodyBytes) return body;
+  const { breadcrumbs } = payload;
+  if (Array.isArray(breadcrumbs) && breadcrumbs.length > 0) return toBody(config, { ...payload, breadcrumbs: breadcrumbs.slice(1) });
 
   const { level, msg, error, err, client } = payload;
   const small = sanitizeClientLog({ level, msg, error, err, client }, limits);
@@ -140,7 +142,7 @@ export function createBrowserWriter(
   readContext: () => object = () => ({}),
 ) {
   const limiter = createRateLimiter(config.clientLogs.rateLimit);
-  const { breadcrumbs: maxCrumbs } = config.clientLogs;
+  const maxCrumbs = Math.min(config.clientLogs.breadcrumbs, config.clientLogs.limits.maxArrayItems);
   const lowest = pino.levels.values[config.level] ?? Number.POSITIVE_INFINITY;
   const crumbs: Record<string, unknown>[] = [];
   const seen = new Map<string, { until: number; repeated: number }>();
