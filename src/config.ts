@@ -26,6 +26,9 @@ export const DEFAULT_LOGGER_CONFIG: LoggerConfig = {
   },
 };
 
+const omitUndefined = <Values extends object>(values: Values = {} as Values) =>
+  Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined)) as Partial<Values>;
+
 /** Fills in the defaults. Call it once in the app and share the result. Nested objects merge key by key. */
 export function defineLoggerConfig(input: LoggerConfigInput = {}): LoggerConfig {
   const d = DEFAULT_LOGGER_CONFIG;
@@ -36,8 +39,8 @@ export function defineLoggerConfig(input: LoggerConfigInput = {}): LoggerConfig 
     redactKeys: input.redactKeys ?? d.redactKeys,
     clientLogs: {
       path: input.clientLogs?.path ?? d.clientLogs.path,
-      limits: { ...d.clientLogs.limits, ...input.clientLogs?.limits },
-      rateLimit: { ...d.clientLogs.rateLimit, ...input.clientLogs?.rateLimit },
+      limits: { ...d.clientLogs.limits, ...omitUndefined(input.clientLogs?.limits) },
+      rateLimit: { ...d.clientLogs.rateLimit, ...omitUndefined(input.clientLogs?.rateLimit) },
       captureErrors: input.clientLogs?.captureErrors ?? d.clientLogs.captureErrors,
       allowedOrigins: input.clientLogs?.allowedOrigins ?? d.clientLogs.allowedOrigins,
       offlineQueue: input.clientLogs?.offlineQueue ?? d.clientLogs.offlineQueue,
