@@ -4,6 +4,10 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Fixed
+
+- `captureLogs`: a field of a child logger wins over the same field of `context`, as in the line that is really written.
+
 ## 0.4.0 - 2026-12-21
 
 ### Added

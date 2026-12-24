@@ -1,5 +1,6 @@
 import { pino } from "pino";
 import { getLoggerConfig, getLoggerOptions, swapLoggerInstance } from "./global.ts";
+import { type Logger, omitKeys } from "./logger.ts";
 import { createLineRedactor } from "./redact.ts";
 import { safeStringify } from "./stringify.ts";
 import type { LogLevel } from "./types.ts";
@@ -39,7 +40,7 @@ export function captureLogs({ level = "trace" }: { level?: LogLevel } = {}): Cap
       level,
       base: { service: config.service },
       formatters: { level: (label) => ({ level: label }) },
-      mixin: readContext,
+      mixin: (_fields: object, _level: number, child: Logger) => omitKeys(readContext(), child.bindings()),
       browser: {
         asObject: true,
         serialize: true,
