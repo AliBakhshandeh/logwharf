@@ -6,6 +6,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- `captureLogs`: a field of a child logger wins over the same field of `context`, as in the line that is really written.
 - `errorToLogContext` keeps the `message`, `code` and other known fields of a plain object, which was logged as `Unknown error`, and describes each error in the `errors` of an `AggregateError`, which was written as `{}`. The type of `ErrorLogContext.errors` now also allows an array.
 - `createStackMapper` maps scripts whose path has encoded characters or parentheses, such as the `[id]` and `(group)` folders of Next.js.
 - The browser sends the lines it kept after a failed request once a later `fetch` succeeds, not only on the `online` event. `delayedMs` counts from the first attempt when a line fails more than once.

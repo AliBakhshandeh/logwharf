@@ -6,7 +6,7 @@ import type { LoggerConfig, LogStream } from "./types.ts";
 
 export type { Logger };
 
-const omitKeys = (fields: object, taken: object) => Object.fromEntries(Object.entries(fields).filter(([key]) => !(key in taken)));
+export const omitKeys = (fields: object, taken: object) => Object.fromEntries(Object.entries(fields).filter(([key]) => !(key in taken)));
 
 const isolateStream = (stream: LogStream & { flushSync?: () => void }) => ({
   write(line: string) {
