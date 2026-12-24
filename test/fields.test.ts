@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { defineLoggerConfig, detectLogDevice, errorToLogContext, getClientRequestLogContext, getRequestLogContext } from "../src/index.ts";
+import {
+  defineLoggerConfig,
+  detectLogDevice,
+  errorToLogContext,
+  getApiClientErrorLogLevel,
+  getClientRequestLogContext,
+  getEventLogContext,
+  getRequestLogContext,
+} from "../src/index.ts";
 
 test("errorToLogContext keeps system fields and the cause chain", () => {
   const root = Object.assign(new Error("refused"), { code: "ECONNREFUSED", errno: -61, syscall: "connect" });
@@ -24,6 +32,15 @@ test("request helpers describe the url and the method", () => {
   assert.equal(received.http.request.method, "POST");
   assert.equal(received.client.device, "mobile");
   assert.equal(getClientRequestLogContext("/relative", "get").url.pathname, "/relative");
+});
+
+test("getApiClientErrorLogLevel is error from 500 and warn below it", () => {
+  assert.deepEqual([499, 500, 503].map(getApiClientErrorLogLevel), ["warn", "error", "error"]);
+});
+
+test("getEventLogContext describes an event, with an outcome only when there is one", () => {
+  assert.deepEqual(getEventLogContext("order", "created", "success"), { event: { category: "order", action: "created", outcome: "success" } });
+  assert.deepEqual(getEventLogContext("order", "created"), { event: { category: "order", action: "created" } });
 });
 
 test("detectLogDevice", () => {
