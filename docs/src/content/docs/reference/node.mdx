@@ -51,7 +51,7 @@ Each request then writes:
 | level | `error` for 5xx, `warn` for 4xx, `info` for the rest |
 | `aborted` | `true` when the client left before the response was finished (`requestLogMiddleware` only) |
 
-A fetch handler that throws is logged with `status: 500` and the error, then the error is thrown again.
+A fetch handler that throws is logged with `status: 500` and the error, then the error is thrown again. Next.js `redirect()` and `notFound()` work by throwing: they are logged with their own status, such as `307` or `404`, and without the error.
 
 To add your own context fields too, combine them:
 

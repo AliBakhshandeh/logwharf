@@ -57,6 +57,8 @@ function toBody(config: LoggerConfig, payload: Record<string, unknown>): Blob {
   const { limits } = config.clientLogs;
   const body = new Blob([safeStringify(payload)], { type: "application/json" });
   if (body.size <= limits.maxBodyBytes) return body;
+  const { breadcrumbs } = payload;
+  if (Array.isArray(breadcrumbs) && breadcrumbs.length > 0) return toBody(config, { ...payload, breadcrumbs: breadcrumbs.slice(1) });
 
   const { level, msg, error, err, client } = payload;
   const small = sanitizeClientLog({ level, msg, error, err, client }, limits);
@@ -74,7 +76,7 @@ let listening = false;
 function hold(config: LoggerConfig, payload: Record<string, unknown>) {
   const max = config.clientLogs.offlineQueue;
   if (max <= 0) return;
-  held.push({ config, payload, heldAt: Date.now() });
+  held.push({ config, payload, heldAt: Date.now() - Number(payload.delayedMs ?? 0) });
   while (held.length > max) {
     held.shift();
     heldDropped += 1;
@@ -85,7 +87,7 @@ function hold(config: LoggerConfig, payload: Record<string, unknown>) {
   }
 }
 
-/** Sends the held lines once the browser is online. `delayedMs` says how late each one is. */
+/** Sends the held lines once the browser is online, or a later request succeeds. `delayedMs` says how late each one is. */
 function sendHeld() {
   const lines = held;
   held = [];
@@ -104,10 +106,13 @@ function send(config: LoggerConfig, payload: Record<string, unknown>) {
   const { path } = config.clientLogs;
   const body = toBody(config, payload);
   const retryLater = () => hold(config, payload);
+  const sendHeldAfterSuccess = (response: Response) => {
+    if (response.ok) sendHeld();
+  };
 
   // Another origin: sendBeacon always sends cookies, which a plain CORS setup refuses.
   if (/^https?:\/\//i.test(path)) {
-    fetch(path, { method: "POST", body, keepalive: true, credentials: "omit" }).catch(retryLater);
+    fetch(path, { method: "POST", body, keepalive: true, credentials: "omit" }).then(sendHeldAfterSuccess, retryLater);
     return;
   }
 
@@ -115,7 +120,7 @@ function send(config: LoggerConfig, payload: Record<string, unknown>) {
 
   // sendBeacon returns false when the browser refuses to queue the request.
   if (typeof navigator.sendBeacon === "function" && navigator.sendBeacon(url, body)) return;
-  fetch(url, { method: "POST", body, keepalive: true }).catch(retryLater);
+  fetch(url, { method: "POST", body, keepalive: true }).then(sendHeldAfterSuccess, retryLater);
 }
 
 /** `error` and `fatal` use `console.warn`: they must not open the error overlay of a dev server. */
@@ -137,7 +142,7 @@ export function createBrowserWriter(
   readContext: () => object = () => ({}),
 ) {
   const limiter = createRateLimiter(config.clientLogs.rateLimit);
-  const { breadcrumbs: maxCrumbs } = config.clientLogs;
+  const maxCrumbs = Math.min(config.clientLogs.breadcrumbs, config.clientLogs.limits.maxArrayItems);
   const lowest = pino.levels.values[config.level] ?? Number.POSITIVE_INFINITY;
   const crumbs: Record<string, unknown>[] = [];
   const seen = new Map<string, { until: number; repeated: number }>();
