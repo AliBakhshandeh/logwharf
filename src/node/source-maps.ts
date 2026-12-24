@@ -10,7 +10,7 @@ export interface StackMapperOptions {
 }
 
 // A frame position at the end of a script URL or path: Chrome's `(…/app.js:1:2)` and Firefox's `…@…/app.js:1:2`.
-const FRAME = /((?:https?:\/\/[^\s()@]+)|(?:\/[^\s()@:]+))\.(m?js):(\d+):(\d+)/g;
+const FRAME = /((?:https?:\/\/(?:[^\s()@]|\([^\s()@]*\))+)|(?:\/(?:[^\s()@:]|\([^\s()@:]*\))+))\.(m?js):(\d+):(\d+)/g;
 const MAX_MAPS = 100;
 
 /**
@@ -44,7 +44,7 @@ export function createStackMapper({ dir, urlPrefix = "" }: StackMapperOptions): 
       try {
         let path = location.startsWith("/") ? location : new URL(location).pathname;
         if (urlPrefix && path.startsWith(urlPrefix)) path = path.slice(urlPrefix.length);
-        const entry = mapOf(`${path}.${extension}`)?.findEntry(Number(line) - 1, Number(column) - 1);
+        const entry = mapOf(`${decodeURIComponent(path)}.${extension}`)?.findEntry(Number(line) - 1, Number(column) - 1);
         if (!entry || !("originalSource" in entry)) return frame;
         return `${entry.originalSource}:${entry.originalLine + 1}:${entry.originalColumn + 1}`;
       } catch {

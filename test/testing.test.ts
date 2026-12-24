@@ -28,3 +28,12 @@ test("takes a level, and restore puts the logger back", () => {
   outer.restore();
   assert.deepEqual([inner.lines.map((line) => line.msg), outer.lines.map((line) => line.msg)], [["inner only"], ["captured"]]);
 });
+
+test("a field of a child logger wins over the same field of the context, as in the real line", () => {
+  configureLogger({ service: "shop" }, { context: () => ({ requestId: "context", service: "context" }) });
+  const logs = captureLogs();
+  logger.child({ requestId: "child" }).info("m");
+  logger.info("without a child");
+  logs.restore();
+  assert.deepEqual(logs.lines.map((line) => [line.requestId, line.service]), [["child", "shop"], ["context", "shop"]]);
+});

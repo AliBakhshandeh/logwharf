@@ -7,6 +7,16 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ### Fixed
 
 - `clientLogs.rateLimit.limit: 0` lets no line through, on the route and in the browser. Before, one line per window passed.
+- `createOtlpStream` accepts trace and span ids in capitals, keeps an id it cannot use as an attribute, and writes a `msg` that is not text as JSON. Before, all of these were lost.
+- A browser line that is cut down to fit `limits.maxBodyBytes` keeps the `type` and `stack` of `logger.error(error)`, and the `dropped`, `repeated` and `delayedMs` counts.
+- `captureLogs`: a field of a child logger wins over the same field of `context`, as in the line that is really written.
+- `errorToLogContext` keeps the `message`, `code` and other known fields of a plain object, which was logged as `Unknown error`, and describes each error in the `errors` of an `AggregateError`, which was written as `{}`. The type of `ErrorLogContext.errors` now also allows an array.
+- `createStackMapper` maps scripts whose path has encoded characters or parentheses, such as the `[id]` and `(group)` folders of Next.js.
+- The browser sends the lines it kept after a failed request once a later `fetch` succeeds, not only on the `online` event. `delayedMs` counts from the first attempt when a line fails more than once.
+- `clientLogs.breadcrumbs`: the browser keeps the newest breadcrumbs up to `limits.maxArrayItems`, where the route kept the oldest. When a line is over `limits.maxBodyBytes`, the oldest breadcrumbs are dropped before any field of the error.
+- `logRequests` logs the errors that Next.js `redirect()` and `notFound()` throw with their own status, such as `307` at `info`, not as a `500` with a stack.
+- An `undefined` value in `clientLogs.limits` or `clientLogs.rateLimit` keeps the default. Before, `maxBodyBytes: undefined` removed the body limit of the route.
+- On a Node.js server, a stream that throws, or a log object with a getter that throws, no longer makes the log call throw into the app. The other streams and stdout still get the line when one stream throws, on edge runtimes too.
 
 ## 0.4.0 - 2026-12-21
 
