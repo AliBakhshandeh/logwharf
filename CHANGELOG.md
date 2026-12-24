@@ -4,6 +4,10 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Fixed
+
+- `createOtlpStream` accepts trace and span ids in capitals, keeps an id it cannot use as an attribute, and writes a `msg` that is not text as JSON. Before, all of these were lost.
+
 ## 0.4.0 - 2026-12-21
 
 ### Added
