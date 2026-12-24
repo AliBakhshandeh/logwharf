@@ -32,10 +32,21 @@ const levelOf = (status: number): LogLevel => (status >= 500 ? "error" : status 
 /** The path without the query string, which can hold tokens. */
 const pathOf = (url: string) => url.split("?")[0] ?? url;
 
+const NEXT_STATUS_DIGEST = /^NEXT_(?:REDIRECT|HTTP_ERROR_FALLBACK);(?:.*;)?(\d{3});?$/;
+
+function readNextResponseStatus(error: unknown): number | undefined {
+  const digest = (error as { digest?: unknown } | null | undefined)?.digest;
+  if (typeof digest !== "string") return undefined;
+  if (digest === "NEXT_NOT_FOUND") return 404;
+  const status = NEXT_STATUS_DIGEST.exec(digest)?.[1];
+  return status === undefined ? undefined : Number(status);
+}
+
 /**
  * Wraps a fetch-style handler, `(request) => Response`, such as a Next.js route, Hono's `app.fetch` or a Worker.
  * It runs the handler with a request id and writes one line when the response is ready:
  * `{ requestId, method, path, status, durationMs }`. A handler that throws is logged with status 500 and the error, then rethrown.
+ * The errors that Next.js `redirect()` and `notFound()` throw are logged with their own status, without the error.
  */
 export function logRequests<Args extends unknown[]>(
   handler: (request: Request, ...rest: Args) => Response | Promise<Response>,
@@ -56,7 +67,10 @@ export function logRequests<Args extends unknown[]>(
         }
         return response;
       } catch (error) {
-        logger.error({ ...fields, status: 500, durationMs: Math.round(performance.now() - start), error: errorToLogContext(error) }, "request");
+        const nextStatus = readNextResponseStatus(error);
+        const status = nextStatus ?? 500;
+        const errorField = nextStatus === undefined ? { error: errorToLogContext(error) } : {};
+        logger[levelOf(status)]({ ...fields, status, durationMs: Math.round(performance.now() - start), ...errorField }, "request");
         throw error;
       }
     });
