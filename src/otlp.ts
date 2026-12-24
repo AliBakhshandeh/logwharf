@@ -59,18 +59,28 @@ function toLogRecord(line: string): LogRecord {
   } catch {
     return { timeUnixNano: `${Date.now()}000000`, body: { stringValue: line } };
   }
-  const { level, time, msg, trace_id, traceId, span_id, spanId, ...rest } = fields;
-  const trace = String(trace_id ?? traceId ?? "");
-  const span = String(span_id ?? spanId ?? "");
+  const { level, time, msg, ...attributes } = fields;
+  const trace = String(attributes.trace_id ?? attributes.traceId ?? "").toLowerCase();
+  const span = String(attributes.span_id ?? attributes.spanId ?? "").toLowerCase();
+  const isTraceId = HEX_TRACE.test(trace);
+  const isSpanId = HEX_SPAN.test(span);
+  if (isTraceId) {
+    delete attributes.trace_id;
+    delete attributes.traceId;
+  }
+  if (isSpanId) {
+    delete attributes.span_id;
+    delete attributes.spanId;
+  }
   const severityText = typeof level === "string" ? level : "info";
   return {
     timeUnixNano: `${typeof time === "number" ? time : Date.now()}000000`,
     severityNumber: SEVERITY[severityText] ?? 0,
     severityText,
-    body: { stringValue: typeof msg === "string" ? msg : "" },
-    attributes: toKeyValues(rest),
-    ...(HEX_TRACE.test(trace) ? { traceId: trace } : {}),
-    ...(HEX_SPAN.test(span) ? { spanId: span } : {}),
+    body: { stringValue: typeof msg === "string" ? msg : msg === undefined ? "" : JSON.stringify(msg) },
+    attributes: toKeyValues(attributes),
+    ...(isTraceId ? { traceId: trace } : {}),
+    ...(isSpanId ? { spanId: span } : {}),
   };
 }
 

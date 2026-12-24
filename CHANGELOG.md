@@ -6,6 +6,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- `createOtlpStream` accepts trace and span ids in capitals, keeps an id it cannot use as an attribute, and writes a `msg` that is not text as JSON. Before, all of these were lost.
 - A browser line that is cut down to fit `limits.maxBodyBytes` keeps the `type` and `stack` of `logger.error(error)`, and the `dropped`, `repeated` and `delayedMs` counts.
 - `captureLogs`: a field of a child logger wins over the same field of `context`, as in the line that is really written.
 - `errorToLogContext` keeps the `message`, `code` and other known fields of a plain object, which was logged as `Unknown error`, and describes each error in the `errors` of an `AggregateError`, which was written as `{}`. The type of `ErrorLogContext.errors` now also allows an array.

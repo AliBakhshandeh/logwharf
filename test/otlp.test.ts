@@ -64,6 +64,17 @@ test("retries a 503, and sends a line that is not JSON as its body", async (t) =
   assert.deepEqual([records[0].timeUnixNano, records[0].severityNumber, records[1].body], ["1000000", 17, { stringValue: "plain text" }]);
 });
 
+test("takes ids in capitals, keeps other ids as attributes, and keeps a msg that is not text", async (t) => {
+  const { stream, requests } = await setup(t);
+  stream.write('{"level":"info","msg":{"a":1},"trace_id":"0AF7651916CD43DD8448EB211C80319C","spanId":"123"}');
+  stream.write('{"level":"info"}');
+  await stream.flush();
+  const [record, recordWithoutMsg] = requests[0]?.body.resourceLogs[0].scopeLogs[0].logRecords ?? [];
+  assert.deepEqual([record.traceId, record.spanId], ["0af7651916cd43dd8448eb211c80319c", undefined]);
+  assert.deepEqual(record.attributes, [{ key: "spanId", value: { stringValue: "123" } }]);
+  assert.deepEqual([record.body, recordWithoutMsg.body], [{ stringValue: '{"a":1}' }, { stringValue: "" }]);
+});
+
 test("keeps an endpoint that already ends with /v1/logs", async (t) => {
   const { requests, base } = await setup(t);
   const stream = createOtlpStream({ url: `${base}/v1/logs`, resource: {}, intervalMs: 60_000 });
