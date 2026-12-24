@@ -61,6 +61,6 @@ jobs:
       - run: node test/runtimes/smoke.ts
       - run: deno run -A test/runtimes/smoke.ts
       - run: bun test/runtimes/smoke.ts
-      # Not a dev dependency: it downloads workerd, which only this job needs.
-      - run: npm install --no-save miniflare@5.20261216.0
-      - run: node test/runtimes/workers.mjs
+      # Its own lockfile, not a dev dependency: it downloads workerd, which only this job needs.
+      - run: npm ci --prefix test/runtimes/workers
+      - run: node test/runtimes/workers/run.mjs

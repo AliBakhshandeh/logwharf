@@ -74,7 +74,9 @@ deno run -A test/runtimes/smoke.ts
 bun test/runtimes/smoke.ts
 ```
 
-For Workers, `npm install --no-save miniflare@5.20261216.0`, then `node test/runtimes/workers.mjs`.
+For Workers, `npm ci --prefix test/runtimes/workers`, then `node test/runtimes/workers/run.mjs`.
+
+`test/fuzz.test.ts` checks rules that must hold for any input, with input made up by [fast-check](https://fast-check.dev). A failure prints the smallest input that fails: fix the code, and add that input as a normal test.
 
 The Loki integration test is skipped unless `LOKI_URL` is set. CI always runs it.
 
