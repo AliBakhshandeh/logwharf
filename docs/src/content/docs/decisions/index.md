@@ -22,6 +22,7 @@ Each file records one decision that is not obvious from the code: what was there
 | [0010](/logwharf/decisions/0010-road-to-1-0-0/) | The road to 1.0.0 |
 | [0011](/logwharf/decisions/0011-fuzz-tests-and-pinned-tools/) | Fuzz tests, and CI tools pinned by hash |
 | [0012](/logwharf/decisions/0012-credentials-up-to-the-last-at/) | Redact URL credentials up to the last `@` |
+| [0013](/logwharf/decisions/0013-write-stdout-synchronously/) | Write to stdout synchronously |
 
 ## Template
 

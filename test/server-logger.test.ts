@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { createLogger, defineLoggerConfig } from "../src/index.ts";
 
@@ -83,4 +84,17 @@ test("never throws when a stream or a getter throws, and still writes to the oth
     },
   };
   assert.doesNotThrow(() => logger.error(fieldsWithFailingGetter, "third"));
+});
+
+test("lines are on stdout, in order, before the log call returns: a killed process loses none", () => {
+  const script = `
+    import { createLogger, defineLoggerConfig } from ${JSON.stringify(new URL("../src/index.ts", import.meta.url).href)};
+    const logger = createLogger(defineLoggerConfig());
+    for (let n = 0; n < 20; n++) logger.error({ n });
+    logger.fatal({ n: 20 });
+    logger.error({ n: 21 });
+    process.kill(process.pid, "SIGKILL");`;
+  const { stdout } = spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8" });
+  const numbers = stdout.trim().split("\n").map((line) => JSON.parse(line).n);
+  assert.deepEqual(numbers, Array.from({ length: 22 }, (_, n) => n));
 });

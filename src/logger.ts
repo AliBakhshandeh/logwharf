@@ -66,7 +66,8 @@ export function createLogger(config: LoggerConfig, { streams = [], context }: Cr
     return pino({ level, browser: { asObject: true, serialize: true, write } });
   }
 
-  const stdout = pino.destination(1);
+  // Synchronous: with pino's default, a `fatal` line or an exit overtakes lines that are still being written.
+  const stdout = pino.destination({ dest: 1, sync: true });
   return pino(
     {
       level,
