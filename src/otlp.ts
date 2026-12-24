@@ -1,4 +1,4 @@
-import { createBatcher, postJson, reporter } from "./batch.ts";
+import { createBatcher, postJson, readLineLevel, reporter } from "./batch.ts";
 import type { LogStream } from "./types.ts";
 
 export interface OtlpOptions {
@@ -60,7 +60,7 @@ function toLogRecord(line: string): LogRecord {
   } catch {
     return { timeUnixNano: `${Date.now()}000000`, body: { stringValue: line } };
   }
-  const { level, time, msg, ...attributes } = fields;
+  const { level: _level, time: _time, msg, ...attributes } = fields;
   const trace = String(attributes.trace_id ?? attributes.traceId ?? "").toLowerCase();
   const span = String(attributes.span_id ?? attributes.spanId ?? "").toLowerCase();
   const isTraceId = HEX_TRACE.test(trace);
@@ -73,9 +73,9 @@ function toLogRecord(line: string): LogRecord {
     delete attributes.span_id;
     delete attributes.spanId;
   }
-  const severityText = typeof level === "string" ? level : "info";
+  const severityText = readLineLevel(line) ?? "info";
   return {
-    timeUnixNano: `${typeof time === "number" ? time : Date.now()}000000`,
+    timeUnixNano: `${Date.now()}000000`,
     severityNumber: SEVERITY[severityText] ?? 0,
     severityText,
     body: { stringValue: typeof msg === "string" ? msg : msg === undefined ? "" : JSON.stringify(msg) },

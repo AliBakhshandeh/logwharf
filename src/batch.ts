@@ -103,3 +103,20 @@ export const reporter = (onError: (error: Error) => void) => (message: string) =
     // Logging must never break the app.
   }
 };
+
+const LEVEL_AT_LINE_START = /^\{"level":"(trace|debug|info|warn|error|fatal)"/;
+
+const LEVELS = new Set<unknown>(["trace", "debug", "info", "warn", "error", "fatal"]);
+
+/** The level of a line of the logger, or undefined when it has none of the six level names. */
+export function readLineLevel(line: string): string | undefined {
+  const atStart = LEVEL_AT_LINE_START.exec(line)?.[1];
+  if (atStart) return atStart;
+  try {
+    // Redaction writes the line again, and JavaScript puts integer-like keys before `level`.
+    const { level } = JSON.parse(line) as { level?: unknown };
+    return LEVELS.has(level) ? (level as string) : undefined;
+  } catch {
+    return undefined; // not JSON
+  }
+}

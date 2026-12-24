@@ -16,6 +16,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
   // After
   headers: { ...req.headers, "x-forwarded-for": req.socket.remoteAddress ?? "unknown" } as Record<string, string>,
   ```
+- `logwharf/loki` and `logwharf/otlp`: a field named `time` or `level` in a log call no longer replaces the timestamp and the level of the line. The timestamp is now the moment the stream receives the line, and Loki's `level` label is always a level name or `unknown`.
 
 ## 0.4.1 - 2026-12-24
 
