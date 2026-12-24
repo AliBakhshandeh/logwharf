@@ -26,10 +26,10 @@ const sensitiveKey = fc
   .constantFrom("authorization", "set-cookie", "accessToken", "refresh_token", "password", "apiKey", "nationalCode")
   .chain((key) => fc.array(fc.boolean(), { minLength: key.length, maxLength: key.length }).map((upper) => [...key].map((c, i) => (upper[i] ? c.toUpperCase() : c.toLowerCase())).join("")));
 
-test("a secret under a sensitive key never leaves the redactor, wherever it is", () => {
+test("a secret under a sensitive key never leaves the redactor, wherever it is", async () => {
   const redact = createLineRedactor(["nationalCode"]);
   const path = fc.array(fc.oneof(fc.string(), fc.constant(0)), { maxLength: 6 });
-  fc.assert(
+  await fc.assert(
     fc.property(sensitiveKey, path, fc.dictionary(fc.string(), fc.jsonValue()), (key, parents, other) => {
       let value: unknown = { ...other, [key]: { nested: [SECRET] } };
       for (const parent of parents) value = parent === 0 ? [value] : { [parent]: value };
@@ -41,14 +41,14 @@ test("a secret under a sensitive key never leaves the redactor, wherever it is",
   );
 });
 
-test("a redacted line is still valid JSON, also with secrets in URLs", () => {
+test("a redacted line is still valid JSON, also with secrets in URLs", async () => {
   const redact = createLineRedactor();
   const url = fc.tuple(fc.string(), fc.constantFrom("?token=", "&code=", "#id_token=", "://user:"), fc.string()).map(([a, b, c]) => `${a}${b}${c}@h`);
-  fc.assert(fc.property(fc.array(fc.oneof(url, fc.jsonValue())), (value) => void JSON.parse(redact(JSON.stringify(value)))));
+  await fc.assert(fc.property(fc.array(fc.oneof(url, fc.jsonValue())), (value) => void JSON.parse(redact(JSON.stringify(value)))));
 });
 
-test("safeStringify takes any value, also a circular one", () => {
-  fc.assert(
+test("safeStringify takes any value, also a circular one", async () => {
+  await fc.assert(
     fc.property(fc.dictionary(fc.string(), anything), (value) => {
       JSON.parse(safeStringify(value));
       const circular: Record<string, unknown> = { value };
@@ -58,9 +58,9 @@ test("safeStringify takes any value, also a circular one", () => {
   );
 });
 
-test("the logger never throws into the app, and writes one JSON line per call", () => {
+test("the logger never throws into the app, and writes one JSON line per call", async () => {
   const { lines, logger } = setup();
-  fc.assert(
+  await fc.assert(
     fc.property(anything, fc.string(), (value, msg) => {
       lines.length = 0;
       logger.info(value as object, msg);
@@ -90,7 +90,7 @@ test("the route answers any body, and the browser never sets the fields the serv
   );
 });
 
-test("a sanitized browser line stays inside the limits", () => {
+test("a sanitized browser line stays inside the limits", async () => {
   const limits = { ...defineLoggerConfig({ service: "shop" }).clientLogs.limits, maxKeys: 3, maxArrayItems: 2, maxDepth: 3, maxStringLength: 5, maxStackLength: 8, maxMsgLength: 4 };
   const check = (value: unknown, key: string, depth: number): void => {
     if (typeof value === "string") assert.ok(value.length <= (key === "stack" ? 8 : 5));
@@ -100,7 +100,7 @@ test("a sanitized browser line stays inside the limits", () => {
     else assert.ok(Object.keys(value).length <= 3);
     for (const [child, item] of Object.entries(value)) check(item, Array.isArray(value) ? "" : child, depth + 1);
   };
-  fc.assert(
+  await fc.assert(
     fc.property(fc.dictionary(fc.oneof(fc.constant("stack"), fc.string()), fc.jsonValue({ maxDepth: 6 })), fc.string(), (fields, msg) => {
       const log = sanitizeClientLog({ ...fields, msg }, limits);
       assert.ok(log && log.msg.length <= 4);
