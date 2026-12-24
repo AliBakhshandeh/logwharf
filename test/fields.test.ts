@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { defineLoggerConfig, detectLogDevice, errorToLogContext, getClientRequestLogContext, getRequestLogContext } from "../src/index.ts";
+import {
+  defineLoggerConfig,
+  detectLogDevice,
+  errorToLogContext,
+  getApiClientErrorLogLevel,
+  getClientRequestLogContext,
+  getEventLogContext,
+  getRequestLogContext,
+} from "../src/index.ts";
 
 test("errorToLogContext keeps system fields and the cause chain", () => {
   const root = Object.assign(new Error("refused"), { code: "ECONNREFUSED", errno: -61, syscall: "connect" });
@@ -26,6 +34,15 @@ test("request helpers describe the url and the method", () => {
   assert.equal(getClientRequestLogContext("/relative", "get").url.pathname, "/relative");
 });
 
+test("getApiClientErrorLogLevel is error from 500 and warn below it", () => {
+  assert.deepEqual([499, 500, 503].map(getApiClientErrorLogLevel), ["warn", "error", "error"]);
+});
+
+test("getEventLogContext describes an event, with an outcome only when there is one", () => {
+  assert.deepEqual(getEventLogContext("order", "created", "success"), { event: { category: "order", action: "created", outcome: "success" } });
+  assert.deepEqual(getEventLogContext("order", "created"), { event: { category: "order", action: "created" } });
+});
+
 test("detectLogDevice", () => {
   assert.equal(detectLogDevice("Mozilla/5.0 (Linux; Android 14; Pixel 8) Mobile Safari/537.36"), "mobile");
   assert.equal(detectLogDevice("Mozilla/5.0 (iPad; CPU OS 16_0 like Mac OS X)"), "mobile");
@@ -39,4 +56,12 @@ test("defineLoggerConfig merges nested values with the defaults", () => {
   assert.equal(config.clientLogs.limits.maxKeys, 1);
   assert.equal(config.clientLogs.limits.maxBodyBytes, 8192);
   assert.equal(config.clientLogs.path, "/api/client-logs");
+});
+
+test("defineLoggerConfig keeps the default of a nested option that is undefined", () => {
+  const { limits, rateLimit } = defineLoggerConfig({
+    clientLogs: { limits: { maxBodyBytes: undefined, maxKeys: 1 }, rateLimit: { limit: undefined, windowMs: 5 } },
+  }).clientLogs;
+  assert.deepEqual([limits.maxBodyBytes, limits.maxKeys], [8192, 1]);
+  assert.deepEqual(rateLimit, { limit: 60, windowMs: 5 });
 });
