@@ -119,3 +119,25 @@ test("keeps a line whose request failed, and keeps nothing with offlineQueue 0",
   assert.equal(beacons.length, 1);
   assert.equal((await sent()).msg, "kept");
 });
+
+test("sends the held lines after a later request succeeds, without an online event", async () => {
+  const received: Line[] = [];
+  let isServerDown = true;
+  globalThis.fetch = async (_url, options) => {
+    if (isServerDown) throw new TypeError("network down");
+    received.push(JSON.parse(await new Response(options?.body).text()));
+    return new Response();
+  };
+  configureLogger({ level: "error", clientLogs: { path: "https://api.test/logs" } });
+  const { logger } = await import("../src/index.ts");
+  const waitMs = (durationMs: number) => new Promise((resolve) => setTimeout(resolve, durationMs));
+  logger.error("held");
+  await waitMs(60);
+  fire("online", {});
+  await waitMs(10);
+  isServerDown = false;
+  logger.error("later");
+  await waitMs(10);
+  assert.deepEqual(received.map((line) => line.msg), ["later", "held"]);
+  assert.ok(received[1]?.delayedMs >= 60, "counts from the first attempt");
+});

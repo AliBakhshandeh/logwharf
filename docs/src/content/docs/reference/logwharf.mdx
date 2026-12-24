@@ -30,7 +30,7 @@ Sets the configuration of the shared `logger` and returns it with the defaults f
 | Parameter | Meaning |
 |---|---|
 | `input` | the [options](/logwharf/configuration/options/) |
-| `options.streams` | server only: more places every line goes to, next to stdout, such as a [Loki stream](/logwharf/reference/loki/) |
+| `options.streams` | server only: more places every line goes to, next to stdout, such as a [Loki stream](/logwharf/reference/loki/). A stream that throws breaks neither the log call nor the other streams |
 | `options.context` | a function that returns fields for every line, read when the line is written, in the browser too. See [Request id and trace id](#request-id-and-trace-id) |
 
 ### Request id and trace id
@@ -136,7 +136,7 @@ See [Logging well](/logwharf/guides/logging-well/#field-helpers) for how to use 
 function errorToLogContext(error: unknown): ErrorLogContext;
 ```
 
-Plain fields of an error: `name`, `message`, `stack`, `status`, `code`, `errno`, `syscall`, `errors`, and `cause` up to 3 levels deep. A value that is not an `Error` becomes `{ name: "UnknownError", message }`.
+Plain fields of an error: `name`, `message`, `stack`, `status`, `code`, `errno`, `syscall`, `errors`, and `cause` up to 3 levels deep. Each error in an `errors` array, such as that of an `AggregateError`, is described the same way. A plain object keeps the same fields, with the name `UnknownError` if it has none. Any other value becomes `{ name: "UnknownError", message }`.
 
 ### `getRequestLogContext`
 
@@ -263,7 +263,7 @@ type ErrorLogContext = {
   code?: string;
   errno?: string | number;
   syscall?: string;
-  errors?: Record<string, string[]>;
+  errors?: Record<string, string[]> | unknown[];
   cause?: ErrorLogContext;
 };
 ```

@@ -7,7 +7,7 @@ sidebar:
 
 import { Aside } from "@astrojs/starlight/components";
 
-`configureLogger`, `LogwharfProvider` and `defineLoggerConfig` take the same object. Every option is optional; nested objects are merged key by key with the defaults.
+`configureLogger`, `LogwharfProvider` and `defineLoggerConfig` take the same object. Every option is optional; nested objects are merged key by key with the defaults, and an `undefined` value keeps the default.
 
 ```ts
 configureLogger({
@@ -128,7 +128,7 @@ Set it in production. Without it, any site can make its visitors' browsers write
 
 ## `clientLogs.offlineQueue`
 
-Browser only. How many lines the browser keeps when it cannot send them: it is offline, or the request failed. They are sent when the browser fires `online`, each with `delayedMs`, how long it waited. Above the number, the oldest lines go first, and the first line sent again carries `dropped`. `0` keeps none.
+Browser only. How many lines the browser keeps when it cannot send them: it is offline, or the request failed. They are sent when the browser fires `online`, or when a later line sent with `fetch` succeeds, each with `delayedMs`, how long it waited. Above the number, the oldest lines go first, and the first line sent again carries `dropped`. `0` keeps none.
 
 The lines live in memory: a line held when the page closes is lost.
 
@@ -159,7 +159,7 @@ With it on, the browser keeps the last lines of every level below `error`, inclu
 So you see what the user did before the error, without paying for every `info` line.
 
 - Each breadcrumb is redacted like any line, and holds the fields of its call.
-- The route keeps at most [`limits.maxArrayItems`](/logwharf/configuration/client-limits/) breadcrumbs, 20 by default. A line over `limits.maxBodyBytes` is cut down to its message and error, without them.
+- At most [`limits.maxArrayItems`](/logwharf/configuration/client-limits/) breadcrumbs are sent, 20 by default: the newest ones. If the line is over `limits.maxBodyBytes`, the oldest breadcrumbs are dropped until it fits.
 - Every log call below `level` is now built, which costs a little time. `logger.level` reports `trace`, because the logger has to see every line.
 
 ## `clientLogs.dedupe`
