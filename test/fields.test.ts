@@ -18,6 +18,23 @@ test("errorToLogContext stops on a cause that points to itself, and accepts non-
   assert.deepEqual(errorToLogContext("text"), { name: "UnknownError", message: "text" });
 });
 
+test("errorToLogContext keeps the fields of plain objects and of the errors in an AggregateError", () => {
+  const plainObject = errorToLogContext({ message: "duplicate key", code: "23505", password: "p" });
+  assert.deepEqual(JSON.parse(JSON.stringify(plainObject)), { name: "UnknownError", message: "duplicate key", code: "23505" });
+  assert.deepEqual([errorToLogContext({}).message, errorToLogContext(null).message], ["Unknown error", "Unknown error"]);
+
+  const refused = Object.assign(new Error("refused"), { code: "ECONNREFUSED" });
+  const { errors } = JSON.parse(JSON.stringify(errorToLogContext(new AggregateError([refused, "text"], "all failed"))));
+  assert.deepEqual([errors[0].message, errors[0].code, errors[1]], ["refused", "ECONNREFUSED", "text"]);
+  assert.deepEqual(errorToLogContext({ message: "invalid", errors: { email: ["taken"] } }).errors, { email: ["taken"] });
+});
+
+test("errorToLogContext stops on an AggregateError that contains itself", () => {
+  const aggregateError = new AggregateError([], "loop");
+  aggregateError.errors.push(aggregateError);
+  assert.doesNotThrow(() => JSON.stringify(errorToLogContext(aggregateError)));
+});
+
 test("request helpers describe the url and the method", () => {
   const received = getRequestLogContext(new Request("https://h.test/a?b=1", { method: "post", headers: { "user-agent": "iPhone" } }));
   assert.equal(received.url.pathname, "/a");

@@ -4,6 +4,10 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Fixed
+
+- `errorToLogContext` keeps the `message`, `code` and other known fields of a plain object, which was logged as `Unknown error`, and describes each error in the `errors` of an `AggregateError`, which was written as `{}`. The type of `ErrorLogContext.errors` now also allows an array.
+
 ## 0.4.0 - 2026-12-21
 
 ### Added
