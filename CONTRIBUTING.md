@@ -89,6 +89,8 @@ LOKI_URL=http://localhost:3100 npm test
 
 Keep one topic per pull request and make sure `npm run check` passes. `main` accepts changes only through pull requests, and a pull request can be merged only when CI passes. Versions follow [semver](https://semver.org).
 
+To bring your branch up to date, rebase it on `main` (on GitHub: **Update with rebase**), do not merge `main` into it. The rules for `Co-authored-by` lines are in [AGENTS.md](AGENTS.md#commits-and-co-authors).
+
 ## Releasing
 
 Maintainers release in two steps:
