@@ -30,7 +30,7 @@ Sets the configuration of the shared `logger` and returns it with the defaults f
 | Parameter | Meaning |
 |---|---|
 | `input` | the [options](/logwharf/configuration/options/) |
-| `options.streams` | server only: more places every line goes to, next to stdout, such as a [Loki stream](/logwharf/reference/loki/) |
+| `options.streams` | server only: more places every line goes to, next to stdout, such as a [Loki stream](/logwharf/reference/loki/). A stream that throws breaks neither the log call nor the other streams |
 | `options.context` | a function that returns fields for every line, read when the line is written, in the browser too. See [Request id and trace id](#request-id-and-trace-id) |
 
 ### Request id and trace id
