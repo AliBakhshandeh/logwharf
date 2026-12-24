@@ -1,4 +1,4 @@
-import { createBatcher, postJson, reporter } from "./batch.ts";
+import { createBatcher, postJson, readLineLevel, reporter } from "./batch.ts";
 import type { LogStream } from "./types.ts";
 
 export interface LokiOptions {
@@ -69,18 +69,10 @@ export function createLokiStream({
   return {
     write(raw) {
       const line = raw.trimEnd();
-      let level = "unknown";
-      let time = Date.now();
-      try {
-        const parsed = JSON.parse(line) as { level?: unknown; time?: unknown };
-        if (typeof parsed.level === "string") level = parsed.level;
-        if (typeof parsed.time === "number") time = parsed.time;
-      } catch {
-        // Not JSON: keep the line as it is.
-      }
+      const level = readLineLevel(line) ?? "unknown";
       // Loki takes nanoseconds and drops equal lines with an equal time, so a counter fills the digits below the millisecond.
       sequence = (sequence + 1) % 1_000_000;
-      batcher.add({ level, timestamp: `${time}${String(sequence).padStart(6, "0")}`, line });
+      batcher.add({ level, timestamp: `${Date.now()}${String(sequence).padStart(6, "0")}`, line });
     },
     flush: batcher.flush,
   };

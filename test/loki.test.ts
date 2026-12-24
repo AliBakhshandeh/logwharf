@@ -107,3 +107,13 @@ test("bounds the memory while Loki is unreachable, and never throws", async (t) 
   offline.write("x");
   await offline.flush();
 });
+
+test("fields named time and level do not change the timestamp or the level label", async (t) => {
+  const { stream, requests } = await setup(t);
+  const logger = createLogger(defineLoggerConfig({ level: "info" }), { streams: [stream] });
+  logger.info({ time: 12.5, level: "user-7" }, "m");
+  await stream.flush();
+  const [pushed] = requests[0]?.body.streams ?? [];
+  assert.equal(pushed?.stream.level, "info");
+  assert.match(pushed?.values[0]?.[0] ?? "", /^\d{19}$/);
+});
