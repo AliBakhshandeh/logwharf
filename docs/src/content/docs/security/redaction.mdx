@@ -46,8 +46,8 @@ The match is on the whole key name: `token` matches `token` and `Token`, but not
 
 Inside any string value:
 
-- **URL parameters** named like a key above, or `code` (the OAuth authorization code), after `?`, `&` or `#`: `?access_token=abc` becomes `?access_token=[REDACTED]`. Other parameters stay.
-- **Credentials** in a URL: `redis://user:pass@host` becomes `redis://[REDACTED]@host`.
+- **URL parameters** named like a key above, or `code` (the OAuth authorization code), after `?`, `&` or `#`: `?access_token=abc` becomes `?access_token=[REDACTED]`. Other parameters stay. This also works in an encoded URL inside another one: `?next=%2Fcb%3Ftoken%3Dabc`.
+- **Credentials** in a URL: `redis://user:pass@host` becomes `redis://[REDACTED]@host`. The password may hold `@`, `#`, `/` or `?`: everything up to the last `@` before a space or a quote is replaced. A URL that starts with a plain host, such as `https://cdn.test/pkg@1.2/index.js`, stays.
 
 `code` counts only in URLs. As a field it usually is an error code, such as `ECONNRESET`, and stays.
 
@@ -63,7 +63,7 @@ The route then runs the server redaction again on what the browser sent.
 
 ## Cost
 
-A line without any sensitive key name costs three regular expression scans. A line with one is parsed and written again once.
+A line without any sensitive key name costs four regular expression scans. A line with one is parsed and written again once.
 
 ## What it does not find
 
@@ -72,7 +72,8 @@ Redaction looks at key names and URL parameters. It does **not** find:
 
 - a secret inside free text: `msg: "token is " + token`,
 - a JSON string logged as one value: `body: JSON.stringify({ token })`,
-- a secret under a key name it does not know: `{ session: "abc" }`.
+- a secret under a key name it does not know: `{ session: "abc" }`,
+- a URL password that looks like a host and a path: in `https://user:12/3@host`, `12` reads as a port. Encode special characters in passwords.
 </Aside>
 
 So never log raw headers, bodies or cookies. Log what you need to know instead:

@@ -230,7 +230,8 @@ createServer(async (req, res) => {
   const response = await handleClientLog(
     new Request(`http://${req.headers.host}${req.url}`, {
       method: "POST",
-      headers: req.headers as Record<string, string>,
+      // The rate limit counts per address. Behind a proxy, pass `req.headers` as they are: the proxy writes this header.
+      headers: { ...req.headers, "x-forwarded-for": req.socket.remoteAddress ?? "unknown" } as Record<string, string>,
       body: req as unknown as ReadableStream,
       duplex: "half",
     } as RequestInit),
@@ -337,6 +338,8 @@ createClientLogHandler({
   getClientKey: (request) => request.headers.get("cf-connecting-ip") ?? "unknown",
 });
 ```
+
+Without a proxy, the client writes `x-forwarded-for` itself and can avoid the limit. Overwrite the header with the address of the socket, as in the plain Node.js example above.
 
 ### What redaction does not cover
 

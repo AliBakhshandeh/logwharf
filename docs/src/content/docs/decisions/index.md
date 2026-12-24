@@ -21,6 +21,7 @@ Each file records one decision that is not obvious from the code: what was there
 | [0009](/logwharf/decisions/0009-node-otlp-testing/) | Request logs, source maps, OTLP, a test helper and a bundle budget |
 | [0010](/logwharf/decisions/0010-road-to-1-0-0/) | The road to 1.0.0 |
 | [0011](/logwharf/decisions/0011-fuzz-tests-and-pinned-tools/) | Fuzz tests, and CI tools pinned by hash |
+| [0012](/logwharf/decisions/0012-credentials-up-to-the-last-at/) | Redact URL credentials up to the last `@` |
 
 ## Template
 

@@ -16,7 +16,7 @@ The browser log route must accept requests from guests, so anyone can send anyth
 | Invalid input | `400` for anything but a JSON object; nothing is logged |
 | Pretending to be the server | drops the fields the server owns, see below |
 | Prototype pollution | drops `__proto__` keys at every level |
-| Forged client address | uses the last `x-forwarded-for` entry, which the client cannot set; see [Who is a client](/logwharf/configuration/client-limits/#who-is-a-client) |
+| Forged client address | behind a proxy, uses the last `x-forwarded-for` entry, which the proxy writes. Without a proxy the client can forge it, so pass the address of the socket; see [Who is a client](/logwharf/configuration/client-limits/#who-is-a-client) |
 | Secrets in browser lines | redacted in the browser, and again on the server |
 
 ## Fields a browser cannot set
