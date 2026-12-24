@@ -43,7 +43,7 @@ Each `stack` may keep up to `maxStackLength` characters, at the top level, in `e
 
 | Option | Default | Meaning |
 |---|---|---|
-| `limit` | `60` | lines accepted per client in one window |
+| `limit` | `60` | lines accepted per client in one window; `0` accepts none |
 | `windowMs` | `60000` | length of the window in milliseconds |
 
 Above the limit the route answers `429` until the window ends. The browser does not retry, so those lines are lost: a page in an error loop cannot flood your log.

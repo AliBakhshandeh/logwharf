@@ -30,7 +30,7 @@ export function createRateLimiter({
       const current = windows.get(key);
       if (!current || time - current.start >= windowMs) {
         windows.set(key, { start: time, count: 1 });
-        return true;
+        return limit > 0;
       }
       current.count += 1;
       return current.count <= limit;
