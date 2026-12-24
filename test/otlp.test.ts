@@ -103,3 +103,12 @@ test("fields named time and level do not change the timestamp or the severity", 
   assert.deepEqual([record.severityText, record.severityNumber], ["warn", 13]);
   assert.match(record.timeUnixNano, /^\d{19}$/);
 });
+
+test("a redacted line with an integer-like key keeps its severity", async (t) => {
+  const { stream, requests } = await setup(t);
+  const logger = createLogger(defineLoggerConfig({ level: "info" }), { streams: [stream] });
+  logger.warn({ password: "x", 7: "y" }, "m");
+  await stream.flush();
+  const record = requests[0]?.body.resourceLogs[0].scopeLogs[0].logRecords[0];
+  assert.deepEqual([record.severityText, record.severityNumber], ["warn", 13]);
+});

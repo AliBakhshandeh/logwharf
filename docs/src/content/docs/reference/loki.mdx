@@ -58,7 +58,8 @@ Next.js handles `SIGTERM` itself and exits once its requests finish. There, do n
 
 - **Grouping:** one Loki stream per level in each push.
 - **Timestamps:** the moment the stream receives the line, in milliseconds, followed by a 6-digit counter, as nanoseconds. Loki drops equal lines with an equal timestamp, so the counter keeps lines of the same millisecond apart.
-- **Level:** the level name at the start of the line. A line without one, such as one that is not JSON, is sent as it is with level `unknown`. So is a line that has both its own `level` field and a redacted key.
+- **Level:** the level of the log call. A line without a level name, such as one that is not JSON, is sent as it is with level `unknown`.
+- **A line with both its own `level` field and a redacted key** gets the level from that field, or `unknown` when the field is not a level name: redaction rewrites the line, and the level of the log call is no longer in it.
 - **`429` and `5xx`**, or no answer: the batch goes back to the front of the queue. The next try waits `intervalMs × 2^failures`, at most 30 s.
 - **Other `4xx`:** the batch is dropped and `onError` is called with the status and the start of Loki's answer.
 - **The timer** never keeps the process alive.
