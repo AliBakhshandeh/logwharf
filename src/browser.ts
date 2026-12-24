@@ -52,7 +52,7 @@ export function getClientLogContext(): { client?: ClientLogContext } {
   };
 }
 
-/** The server rejects a body over the limit, so a large line is cut down to its message and error instead of being lost. */
+/** The server rejects a body over the limit, so a large line is cut down to its message, error and counts instead of being lost. */
 function toBody(config: LoggerConfig, payload: Record<string, unknown>): Blob {
   const { limits } = config.clientLogs;
   const body = new Blob([safeStringify(payload)], { type: "application/json" });
@@ -60,8 +60,8 @@ function toBody(config: LoggerConfig, payload: Record<string, unknown>): Blob {
   const { breadcrumbs } = payload;
   if (Array.isArray(breadcrumbs) && breadcrumbs.length > 0) return toBody(config, { ...payload, breadcrumbs: breadcrumbs.slice(1) });
 
-  const { level, msg, error, err, client } = payload;
-  const small = sanitizeClientLog({ level, msg, error, err, client }, limits);
+  const { level, msg, type, stack, error, err, client, dropped, repeated, delayedMs } = payload;
+  const small = sanitizeClientLog({ level, msg, type, stack, error, err, client, dropped, repeated, delayedMs }, limits);
   return new Blob([safeStringify({ level, msg: small?.msg, ...small?.fields, truncated: true })], { type: "application/json" });
 }
 
