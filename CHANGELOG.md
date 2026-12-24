@@ -4,6 +4,10 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Fixed
+
+- `createStackMapper` maps scripts whose path has encoded characters or parentheses, such as the `[id]` and `(group)` folders of Next.js.
+
 ## 0.4.0 - 2026-12-21
 
 ### Added
