@@ -4,6 +4,8 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
+## 0.4.2 - 2026-12-24
+
 ### Fixed
 
 - Redaction finds a password with `@`, `#`, `/` or `?` in a URL, such as `postgres://user:p#ss@host`, and secret parameters inside an encoded URL, such as `?next=%2Fcb%3Ftoken%3D…`. Before, they were logged in full or in part.
