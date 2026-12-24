@@ -4,6 +4,10 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Fixed
+
+- An `undefined` value in `clientLogs.limits` or `clientLogs.rateLimit` keeps the default. Before, `maxBodyBytes: undefined` removed the body limit of the route.
+
 ## 0.4.0 - 2026-12-21
 
 ### Added

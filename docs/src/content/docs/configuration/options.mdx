@@ -7,7 +7,7 @@ sidebar:
 
 import { Aside } from "@astrojs/starlight/components";
 
-`configureLogger`, `LogwharfProvider` and `defineLoggerConfig` take the same object. Every option is optional; nested objects are merged key by key with the defaults.
+`configureLogger`, `LogwharfProvider` and `defineLoggerConfig` take the same object. Every option is optional; nested objects are merged key by key with the defaults, and an `undefined` value keeps the default.
 
 ```ts
 configureLogger({

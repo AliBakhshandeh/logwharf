@@ -40,3 +40,11 @@ test("defineLoggerConfig merges nested values with the defaults", () => {
   assert.equal(config.clientLogs.limits.maxBodyBytes, 8192);
   assert.equal(config.clientLogs.path, "/api/client-logs");
 });
+
+test("defineLoggerConfig keeps the default of a nested option that is undefined", () => {
+  const { limits, rateLimit } = defineLoggerConfig({
+    clientLogs: { limits: { maxBodyBytes: undefined, maxKeys: 1 }, rateLimit: { limit: undefined, windowMs: 5 } },
+  }).clientLogs;
+  assert.deepEqual([limits.maxBodyBytes, limits.maxKeys], [8192, 1]);
+  assert.deepEqual(rateLimit, { limit: 60, windowMs: 5 });
+});
