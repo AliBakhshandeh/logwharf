@@ -128,7 +128,7 @@ Set it in production. Without it, any site can make its visitors' browsers write
 
 ## `clientLogs.offlineQueue`
 
-Browser only. How many lines the browser keeps when it cannot send them: it is offline, or the request failed. They are sent when the browser fires `online`, each with `delayedMs`, how long it waited. Above the number, the oldest lines go first, and the first line sent again carries `dropped`. `0` keeps none.
+Browser only. How many lines the browser keeps when it cannot send them: it is offline, or the request failed. They are sent when the browser fires `online`, or when a later line sent with `fetch` succeeds, each with `delayedMs`, how long it waited. Above the number, the oldest lines go first, and the first line sent again carries `dropped`. `0` keeps none.
 
 The lines live in memory: a line held when the page closes is lost.
 

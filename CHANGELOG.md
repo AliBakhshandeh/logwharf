@@ -4,6 +4,10 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Fixed
+
+- The browser sends the lines it kept after a failed request once a later `fetch` succeeds, not only on the `online` event. `delayedMs` counts from the first attempt when a line fails more than once.
+
 ## 0.4.0 - 2026-12-21
 
 ### Added
