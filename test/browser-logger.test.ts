@@ -90,6 +90,18 @@ test("cuts a line over the body limit instead of losing it", async () => {
   assert.equal(body.error.stack.length, 4000);
 });
 
+test("a cut line keeps the stack of a plain error and the number of dropped lines", async () => {
+  const limited = createLogger(defineLoggerConfig({ clientLogs: { rateLimit: { limit: 1, windowMs: 50 } } }));
+  limited.error("sent");
+  limited.error("held back");
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  const largeError = new TypeError("big");
+  largeError.stack = "s".repeat(9_000);
+  limited.error(largeError);
+  const body = await sent();
+  assert.deepEqual([body.msg, body.type, body.stack.length, body.dropped, body.truncated], ["big", "TypeError", 4000, 1, true]);
+});
+
 test("falls back to fetch when the beacon is refused, and swallows a failed fetch", async () => {
   const unhandled: unknown[] = [];
   process.on("unhandledRejection", (reason) => unhandled.push(reason));
@@ -204,4 +216,21 @@ test("with dedupe, sends a repeated line once per window, then how many repeats 
   assert.deepEqual([beacons.length, body.repeated], [3, 3]);
   deduped.error({ msg: "boom", error: { message: "x" } });
   assert.equal(beacons.length, 3);
+});
+
+test("keeps the newest breadcrumbs when there are more than the route accepts", async () => {
+  const withCrumbs = createLogger(defineLoggerConfig({ clientLogs: { breadcrumbs: 5, limits: { maxArrayItems: 2 } } }));
+  for (const step of [1, 2, 3]) withCrumbs.info(`step ${step}`);
+  withCrumbs.error("boom");
+  assert.deepEqual((await sent()).breadcrumbs.map((line: Line) => line.msg), ["step 2", "step 3"]);
+});
+
+test("drops the oldest breadcrumbs, not the fields of the error, when the line is too large", async () => {
+  const withCrumbs = createLogger(defineLoggerConfig({ clientLogs: { breadcrumbs: 20 } }));
+  for (let step = 1; step <= 20; step += 1) withCrumbs.info({ note: "n".repeat(600) }, `step ${step}`);
+  withCrumbs.error({ orderId: 7 }, "boom");
+  const body = await sent();
+  assert.ok((beacons.at(-1)?.body.size ?? Infinity) <= 8192);
+  assert.deepEqual([body.orderId, body.truncated, body.breadcrumbs.at(-1).msg], [7, undefined, "step 20"]);
+  assert.ok(body.breadcrumbs.length > 1 && body.breadcrumbs.length < 20);
 });

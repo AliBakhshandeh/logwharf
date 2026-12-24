@@ -28,3 +28,16 @@ test("adds the context fields on an edge runtime too", (t) => {
   logger.child({ requestId: "child" }).error({ msg: "m" });
   assert.equal(JSON.parse(lines[1] ?? "null").requestId, "child");
 });
+
+test("a stream that throws does not keep the line from the other streams", (t) => {
+  t.mock.method(console, "log", () => {});
+  const lines: string[] = [];
+  const failingStream = {
+    write: () => {
+      throw new Error("bad stream");
+    },
+  };
+  const logger = createLogger(defineLoggerConfig(), { streams: [failingStream, { write: (line) => void lines.push(line) }] });
+  assert.doesNotThrow(() => logger.error("m"));
+  assert.equal(JSON.parse(lines[0] ?? "null").msg, "m");
+});

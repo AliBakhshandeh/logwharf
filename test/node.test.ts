@@ -108,6 +108,25 @@ test("createStackMapper never reads outside its folder", async () => {
   assert.equal(createStackMapper({ dir: dist })(frame), frame);
 });
 
+test("createStackMapper maps paths with [id] and (group) folders, and an encoded path cannot leave its folder", () => {
+  const root = mkdtempSync(join(tmpdir(), "logwharf-maps-"));
+  const dir = join(root, "build");
+  const sourceMap = JSON.stringify({ version: 3, sources: ["src/page.ts"], names: [], mappings: "AAAA" });
+  for (const folder of ["[id]", "(shop)", "(.)photo"]) {
+    mkdirSync(join(dir, folder), { recursive: true });
+    writeFileSync(join(dir, folder, "page.js.map"), sourceMap);
+  }
+  writeFileSync(join(root, "outside.js.map"), sourceMap);
+  const mapStack = createStackMapper({ dir });
+  for (const folder of ["%5Bid%5D", "(shop)", "(.)photo"]) {
+    assert.equal(mapStack(`at f (https://shop.test/${folder}/page.js:1:1)`), "at f (src/page.ts:1:1)");
+  }
+  for (const path of ["%2e%2e%2foutside", "%E0%A4%A"]) {
+    const frame = `at f (https://shop.test/${path}.js:1:1)`;
+    assert.equal(mapStack(frame), frame);
+  }
+});
+
 test("the route applies mapStack to the stacks of a line, and keeps them when it throws", async () => {
   const lines: Record<string, any>[] = [];
   const config = (await import("../src/index.ts")).defineLoggerConfig({ level: "trace" });
@@ -126,5 +145,24 @@ test("the route applies mapStack to the stacks of a line, and keeps them when it
   assert.deepEqual(
     lines.map((line) => [line.error.stack, line.error.cause.stack]),
     [["src:1", "src:2"], ["min:1", "min:2"]],
+  );
+});
+
+test("logRequests logs the errors of Next.js redirect() and notFound() with their status, and throws them again", async () => {
+  const { calls, logger } = fakeLogger();
+  const digests = ["NEXT_REDIRECT;replace;/login?next=a;b;307;", "NEXT_HTTP_ERROR_FALLBACK;404", "NEXT_NOT_FOUND", "1234567"];
+  for (const digest of digests) {
+    const thrownError = Object.assign(new Error("thrown"), { digest });
+    const handle = logRequests(
+      async () => {
+        throw thrownError;
+      },
+      { logger },
+    );
+    await assert.rejects(handle(new Request("http://localhost/account")), thrownError);
+  }
+  assert.deepEqual(
+    calls.map(([level, fields]) => [level, fields.status, "error" in fields]),
+    [["info", 307, false], ["warn", 404, false], ["warn", 404, false], ["error", 500, true]],
   );
 });
