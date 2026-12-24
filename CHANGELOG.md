@@ -4,6 +4,10 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Fixed
+
+- `clientLogs.breadcrumbs`: the browser keeps the newest breadcrumbs up to `limits.maxArrayItems`, where the route kept the oldest. When a line is over `limits.maxBodyBytes`, the oldest breadcrumbs are dropped before any field of the error.
+
 ## 0.4.0 - 2026-12-21
 
 ### Added
