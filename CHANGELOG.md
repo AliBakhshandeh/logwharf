@@ -6,6 +6,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- `clientLogs.breadcrumbs`: the browser keeps the newest breadcrumbs up to `limits.maxArrayItems`, where the route kept the oldest. When a line is over `limits.maxBodyBytes`, the oldest breadcrumbs are dropped before any field of the error.
 - `logRequests` logs the errors that Next.js `redirect()` and `notFound()` throw with their own status, such as `307` at `info`, not as a `500` with a stack.
 - An `undefined` value in `clientLogs.limits` or `clientLogs.rateLimit` keeps the default. Before, `maxBodyBytes: undefined` removed the body limit of the route.
 - On a Node.js server, a stream that throws, or a log object with a getter that throws, no longer makes the log call throw into the app. The other streams and stdout still get the line when one stream throws, on edge runtimes too.
