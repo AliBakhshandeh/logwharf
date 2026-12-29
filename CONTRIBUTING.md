@@ -24,6 +24,7 @@ npm run check   # lint, type-check, tests with coverage, build, package checks
 | `src/react.ts` | `LogwharfProvider` |
 | `src/server/` | route handler and rate limiter |
 | `src/loki.ts` | batches lines and pushes them to Loki |
+| `src/otlp.ts`, `src/posthog.ts` | sends lines as OTLP, and the same with the settings of PostHog Logs |
 | `examples/grafana/` | local Loki and Grafana with a dashboard |
 
 ## Rules

@@ -1,0 +1,85 @@
+---
+title: PostHog
+description: Send your logs to PostHog Logs, next to the events and session replays of the same person.
+sidebar:
+  order: 22
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+[PostHog Logs](https://posthog.com/docs/logs) stores log lines next to the events and session replays of your app. `logwharf/posthog` sends every server line there. Browser lines reach your server through [the client log route](/logwharf/start/how-it-works/), so they arrive in PostHog too, with `source` set to `browser`.
+
+## Send the lines
+
+Create the stream where you configure the server. In Next.js that is `instrumentation.ts`:
+
+```ts
+// instrumentation.ts
+import { configureLogger } from "logwharf";
+
+export async function register() {
+  if (process.env.NEXT_RUNTIME !== "nodejs" || !process.env.POSTHOG_KEY) {
+    configureLogger({ service: "shop", level: "warn" });
+    return;
+  }
+
+  const { createPostHogStream } = await import("logwharf/posthog");
+  const posthog = createPostHogStream({
+    projectKey: process.env.POSTHOG_KEY,
+    host: process.env.POSTHOG_HOST!, // https://us.i.posthog.com, https://eu.i.posthog.com or your own instance
+    service: "shop",
+    environment: "production",
+  });
+
+  configureLogger({ service: "shop", level: "warn" }, { streams: [posthog] });
+  // Next.js exits by itself after SIGTERM, once its requests finish; this sends the last batch meanwhile.
+  process.once("SIGTERM", () => void posthog.flush());
+}
+```
+
+`projectKey` is the project token, which starts with `phc_`. A personal API key (`phx_…`) does not work here. Without a key, as on a developer's machine, this example leaves the stream out.
+
+On a plain Node.js server, exit yourself after the flush, as in [Grafana and Loki](/logwharf/guides/grafana/#direct-push).
+
+## Link lines to a person and a replay
+
+PostHog links a line that has a `posthogDistinctId` field to that person, and one that has a `sessionId` field to that [session replay](https://posthog.com/docs/logs/link-session-replay). If the browser runs `posthog-js`, add both to every browser line with `context`:
+
+```ts
+// instrumentation-client.ts
+import { configureLogger } from "logwharf";
+import posthog from "posthog-js";
+
+configureLogger(
+  { service: "shop", level: "warn", clientLogs: { captureErrors: true } },
+  { context: () => ({ posthogDistinctId: posthog.get_distinct_id(), sessionId: posthog.get_session_id() }) },
+);
+```
+
+On the server, return `posthogDistinctId` from the server's own [`context`](/logwharf/reference/logwharf/#request-id-and-trace-id), with the same id you pass to `posthog.identify`.
+
+<Aside type="note">
+Anyone can call the client log route, so a browser line can carry any `posthogDistinctId`. Use it to find lines, not as proof of who sent them.
+</Aside>
+
+`client.sessionId`, which logwharf adds by itself, is its own id of the browser tab. It does not link to a replay.
+
+## Filter on fields
+
+Nested fields become dotted keys, so each one can be a filter: `error.message`, `http.request.method`, `client.device`. Arrays become JSON text, and `null` is left out.
+
+## Keep lines out of stdout
+
+By default every line is also on stdout. If your platform stores stdout as well and you do not want each line twice, turn it off:
+
+```ts
+configureLogger({ service: "shop", level: "warn" }, { streams: [posthog], stdout: false });
+```
+
+<Aside type="caution">
+stdout is the copy that survives a crash. Without it, lines that wait for the next batch, or for PostHog to come back, are lost when the process dies.
+</Aside>
+
+With `stdout: false` and no stream, lines still go to stdout.
+
+Every option is in [the reference](/logwharf/reference/posthog/).

@@ -9,7 +9,7 @@ sidebar:
 import { createOtlpStream } from "logwharf/otlp";
 ```
 
-Server only: it may hold credentials. Sends lines as OTLP/HTTP JSON to an [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/), or to any backend that takes OTLP: Grafana Cloud, Honeycomb, Datadog, New Relic and others.
+Server only: it may hold credentials. Sends lines as OTLP/HTTP JSON to an [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/), or to any backend that takes OTLP: Grafana Cloud, Honeycomb, Datadog, New Relic and others. For PostHog, use [`logwharf/posthog`](/logwharf/reference/posthog/).
 
 ```ts
 import { configureLogger } from "logwharf";
@@ -41,6 +41,7 @@ Batches lines and posts them to `url` + `/v1/logs`. `write` never throws and nev
 | `url` | `string` | | the OTLP/HTTP endpoint. `/v1/logs` is added unless it is already there |
 | `headers` | `Record<string, string>` | `{}` | such as an `Authorization` header |
 | `resource` | `Record<string, string>` | | resource attributes, such as `service.name` |
+| `flattenAttributes` | `boolean` | `false` | write nested objects as dotted keys (`error.message`) and arrays as JSON text, and leave out `null`: for a backend that filters only on plain attributes |
 | `batchSize` | `number` | `500` | lines per request |
 | `intervalMs` | `number` | `2000` | longest time a line waits |
 | `maxQueue` | `number` | `10000` | lines kept while the endpoint is unreachable; above it the oldest are dropped |
@@ -57,6 +58,6 @@ A failed request is sent again with backoff, up to 30 seconds, on a network erro
 | the level of the log call | `severityText`, and `severityNumber`: `trace` 1, `debug` 5, `info` 9, `warn` 13, `error` 17, `fatal` 21. A line with both its own `level` field and a redacted key gets the level from that field, or `info` when the field is not a level name |
 | `msg` | `body`; a `msg` that is not text is written as JSON |
 | `trace_id` or `traceId`, `span_id` or `spanId` | `traceId` and `spanId`, when they are hex of the right length: the backend links the line to its trace. Any other id stays in `attributes` |
-| every other field | `attributes`, with nested objects and arrays kept |
+| every other field | `attributes`, with nested objects and arrays kept, unless `flattenAttributes` is on |
 
 To get the trace ids on each line, add them with [`context`](/logwharf/reference/logwharf/#request-id-and-trace-id).

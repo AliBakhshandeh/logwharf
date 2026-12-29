@@ -41,3 +41,12 @@ test("a stream that throws does not keep the line from the other streams", (t) =
   assert.doesNotThrow(() => logger.error("m"));
   assert.equal(JSON.parse(lines[0] ?? "null").msg, "m");
 });
+
+test("stdout: false keeps the line out of console.log on an edge runtime, unless there is no stream", (t) => {
+  const log = t.mock.method(console, "log", () => {});
+  const lines: string[] = [];
+  createLogger(defineLoggerConfig(), { stdout: false, streams: [{ write: (line) => void lines.push(line) }] }).error("m");
+  assert.deepEqual([lines.length, log.mock.callCount()], [1, 0]);
+  createLogger(defineLoggerConfig(), { stdout: false }).error("m");
+  assert.equal(log.mock.callCount(), 1);
+});

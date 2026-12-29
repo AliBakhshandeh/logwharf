@@ -8,6 +8,11 @@ export interface OtlpOptions {
   headers?: Record<string, string>;
   /** Resource attributes of every line, such as `{ "service.name": "shop", "deployment.environment": "production" }`. */
   resource: Record<string, string>;
+  /**
+   * Writes nested objects as dotted keys (`error.message`) and arrays as JSON text, for a backend that filters only on
+   * plain attributes. Default: `false`, nested values stay nested.
+   */
+  flattenAttributes?: boolean;
   /** Lines per request. */
   batchSize?: number;
   /** Longest time a line waits before it is sent. */
@@ -52,8 +57,22 @@ function toAnyValue(value: unknown, depth = 0): AnyValue {
 const toKeyValues = (fields: object, depth = 0): KeyValue[] =>
   Object.entries(fields).map(([key, value]) => ({ key, value: toAnyValue(value, depth) }));
 
+/** `{ http: { method } }` becomes `http.method`. Arrays, empty objects and values too deep become JSON text; `null` is left out. */
+function flatten(fields: object, prefix = "", depth = 0, out = new Map<string, unknown>()): Map<string, unknown> {
+  for (const [key, value] of Object.entries(fields)) {
+    if (value === null) continue;
+    const name = prefix + key;
+    if (typeof value !== "object") out.set(name, value);
+    else if (Array.isArray(value) || depth >= 8 || Object.keys(value).length === 0) out.set(name, JSON.stringify(value));
+    else flatten(value, `${name}.`, depth + 1, out);
+  }
+  return out;
+}
+
+const toFlatKeyValues = (fields: object): KeyValue[] => [...flatten(fields)].map(([key, value]) => ({ key, value: toAnyValue(value) }));
+
 /** A JSON line of the logger as an OTLP log record. `trace_id` / `traceId` and `span_id` / `spanId` link it to its trace. */
-function toLogRecord(line: string): LogRecord {
+function toLogRecord(line: string, toAttributes: (fields: object) => KeyValue[]): LogRecord {
   let fields: Record<string, unknown>;
   try {
     fields = JSON.parse(line) as Record<string, unknown>;
@@ -79,7 +98,7 @@ function toLogRecord(line: string): LogRecord {
     severityNumber: SEVERITY[severityText] ?? 0,
     severityText,
     body: { stringValue: typeof msg === "string" ? msg : msg === undefined ? "" : JSON.stringify(msg) },
-    attributes: toKeyValues(attributes),
+    attributes: toAttributes(attributes),
     ...(isTraceId ? { traceId: trace } : {}),
     ...(isSpanId ? { spanId: span } : {}),
   };
@@ -90,6 +109,7 @@ export function createOtlpStream({
   url,
   headers = {},
   resource,
+  flattenAttributes = false,
   batchSize = 500,
   intervalMs = 2_000,
   maxQueue = 10_000,
@@ -100,6 +120,7 @@ export function createOtlpStream({
   const endpoint = base.endsWith("/v1/logs") ? base : `${base}/v1/logs`;
   const allHeaders = { "Content-Type": "application/json", ...headers };
   const resourceAttributes = toKeyValues(resource);
+  const toAttributes = flattenAttributes ? toFlatKeyValues : (fields: object) => toKeyValues(fields);
   const report = reporter(onError);
 
   const batcher = createBatcher<LogRecord>({
@@ -116,7 +137,7 @@ export function createOtlpStream({
   });
 
   return {
-    write: (line) => batcher.add(toLogRecord(line.trimEnd())),
+    write: (line) => batcher.add(toLogRecord(line.trimEnd(), toAttributes)),
     flush: batcher.flush,
   };
 }

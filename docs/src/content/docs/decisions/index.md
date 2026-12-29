@@ -23,6 +23,7 @@ Each file records one decision that is not obvious from the code: what was there
 | [0011](/logwharf/decisions/0011-fuzz-tests-and-pinned-tools/) | Fuzz tests, and CI tools pinned by hash |
 | [0012](/logwharf/decisions/0012-credentials-up-to-the-last-at/) | Redact URL credentials up to the last `@` |
 | [0013](/logwharf/decisions/0013-write-stdout-synchronously/) | Write to stdout synchronously |
+| [0014](/logwharf/decisions/0014-posthog-over-otlp/) | PostHog Logs over OTLP, and stdout as an option |
 
 ## Template
 

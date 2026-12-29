@@ -4,6 +4,12 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
+### Added
+
+- `logwharf/posthog`: `createPostHogStream` sends lines to [PostHog Logs](https://posthog.com/docs/logs), with batches, retries and a memory limit like the Loki stream. Nested fields become dotted keys, such as `error.message`. See [the PostHog guide](https://alibakhshandeh.github.io/logwharf/guides/posthog/).
+- `stdout: false` in the second argument of `configureLogger` and `createLogger` writes server lines to `streams` only. Without a stream they still go to stdout.
+- `createOtlpStream` takes `flattenAttributes: true`, which writes nested fields as dotted keys and arrays as JSON text.
+
 ## 0.4.2 - 2026-12-24
 
 ### Fixed
