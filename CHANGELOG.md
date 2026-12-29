@@ -4,12 +4,14 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-29
+
 ### Added
 
-- `logwharf/posthog`: `createPostHogStream` sends lines to [PostHog Logs](https://posthog.com/docs/logs), with batches, retries and a memory limit like the Loki stream. Nested fields become dotted keys, such as `error.message`. See [the PostHog guide](https://alibakhshandeh.github.io/logwharf/guides/posthog/).
+- `logwharf/posthog`: `createPostHogStream` sends lines to [PostHog Logs](https://posthog.com/docs/logs), with batches, retries and a memory limit like the Loki stream. Nested fields become dotted keys, such as `error.message`. See [the PostHog guide](https://alibakhshandeh.github.io/logwharf/guides/posthog/). It follows the documentation of PostHog and was tested against a local server, not yet against PostHog itself.
 - `stdout: false` in the second argument of `configureLogger` and `createLogger` writes server lines to `streams` only. Without a stream they still go to stdout.
 - `createOtlpStream` takes `flattenAttributes: true`, which writes nested fields as dotted keys and arrays as JSON text.
-- Guides to send logs to [Sentry](https://alibakhshandeh.github.io/logwharf/guides/sentry/), [SigNoz](https://alibakhshandeh.github.io/logwharf/guides/signoz/) and [Axiom](https://alibakhshandeh.github.io/logwharf/guides/axiom/) with `createOtlpStream`.
+- Guides to send logs to [Sentry](https://alibakhshandeh.github.io/logwharf/guides/sentry/), [SigNoz](https://alibakhshandeh.github.io/logwharf/guides/signoz/) and [Axiom](https://alibakhshandeh.github.io/logwharf/guides/axiom/) with `createOtlpStream`. Tested against a local Sentry Relay and a self-hosted SigNoz, not against sentry.io or SigNoz Cloud. The Axiom setup follows its documentation and is untested.
 
 ## 0.4.2 - 2026-12-24
 
