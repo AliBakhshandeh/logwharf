@@ -305,6 +305,26 @@ node examples/grafana/demo.ts
 
 Then open <http://localhost:3001/d/app-logs>.
 
+## Send logs to PostHog
+
+[PostHog Logs](https://posthog.com/docs/logs) works the same way, with another stream on the server:
+
+```ts
+import { configureLogger } from "logwharf";
+import { createPostHogStream } from "logwharf/posthog";
+
+const posthog = createPostHogStream({
+  projectKey: process.env.POSTHOG_KEY!, // the project token, phc_…
+  host: "https://eu.i.posthog.com", // or https://us.i.posthog.com, or your own instance
+  service: "shop",
+  environment: "production",
+});
+
+configureLogger({ service: "shop", level: "warn" }, { streams: [posthog] });
+```
+
+Lines with a `posthogDistinctId` or `sessionId` field are linked to that person or session replay. [The PostHog guide](https://alibakhshandeh.github.io/logwharf/guides/posthog/) shows how to add them, and the setup for Next.js.
+
 ## Configuration
 
 `configureLogger` and `LogwharfProvider` take these options; everything is optional. The package reads no environment variable.
@@ -325,7 +345,7 @@ Then open <http://localhost:3001/d/app-logs>.
 | `clientLogs.breadcrumbs` | `0` | browser: the last lines before an error, sent with it; off by default |
 | `clientLogs.dedupe` | `false` | browser: send a repeated line once per rate-limit window, with `repeated`; off by default |
 
-Functions go in the second argument of `configureLogger`, or in the props of `LogwharfProvider`: `context` returns fields for every line, such as the release, the user or the request id, on the server and in the browser; `streams` adds outputs such as [Loki](#send-logs-to-grafana).
+Functions go in the second argument of `configureLogger`, or in the props of `LogwharfProvider`: `context` returns fields for every line, such as the release, the user or the request id, on the server and in the browser; `streams` adds outputs such as [Loki](#send-logs-to-grafana) or [PostHog](#send-logs-to-posthog), and `stdout: false` writes server lines to those only.
 
 Every option with its type and default is in **[the configuration docs](https://alibakhshandeh.github.io/logwharf/configuration/options/)**.
 
@@ -355,6 +375,7 @@ Without a proxy, the client writes `x-forwarded-for` itself and can avoid the li
 | `logwharf/server` | `createClientLogHandler`, `createRateLimiter` |
 | `logwharf/loki` | `createLokiStream` |
 | `logwharf/otlp` | `createOtlpStream`: OpenTelemetry (OTLP/HTTP) |
+| `logwharf/posthog` | `createPostHogStream`: PostHog Logs |
 | `logwharf/node` | `logRequests`, `requestLogMiddleware`, `requestContext`, `createStackMapper`: Node.js only |
 | `logwharf/testing` | `captureLogs`: check what your code logs, in your tests |
 

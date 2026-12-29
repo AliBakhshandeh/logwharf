@@ -11,7 +11,8 @@
     "grafana",
     "nextjs",
     "opentelemetry",
-    "otlp"
+    "otlp",
+    "posthog"
   ],
   "license": "MIT",
   "repository": {
@@ -52,6 +53,10 @@
     "./otlp": {
       "types": "./dist/otlp.d.ts",
       "default": "./dist/otlp.js"
+    },
+    "./posthog": {
+      "types": "./dist/posthog.d.ts",
+      "default": "./dist/posthog.js"
     },
     "./testing": {
       "types": "./dist/testing.d.ts",

@@ -98,3 +98,20 @@ test("lines are on stdout, in order, before the log call returns: a killed proce
   const numbers = stdout.trim().split("\n").map((line) => JSON.parse(line).n);
   assert.deepEqual(numbers, Array.from({ length: 22 }, (_, n) => n));
 });
+
+test("stdout: false writes to the streams only, and to stdout when there is no stream", () => {
+  const code = `
+    import { createLogger, defineLoggerConfig } from "./src/index.ts";
+    const config = defineLoggerConfig();
+    const stream = { write: (line) => process.stderr.write(line) };
+    createLogger(config, { stdout: false, streams: [stream] }).error("stream only");
+    createLogger(config, { stdout: false, streams: [stream] }).fatal("fatal line");
+    createLogger(config, { stdout: false }).error("no stream");
+    createLogger(config, { streams: [stream] }).error("both");
+  `;
+  const { stdout, stderr, status } = spawnSync(process.execPath, ["--input-type=module", "-e", code], { encoding: "utf8" });
+  const messages = (output: string) => [...output.matchAll(/"msg":"([^"]+)"/g)].map((match) => match[1]);
+  assert.equal(status, 0, stderr);
+  assert.deepEqual(messages(stdout), ["no stream", "both"]);
+  assert.deepEqual(messages(stderr), ["stream only", "fatal line", "both"]);
+});

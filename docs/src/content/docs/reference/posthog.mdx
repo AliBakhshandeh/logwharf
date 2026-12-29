@@ -1,0 +1,39 @@
+---
+title: logwharf/posthog
+description: Reference of the PostHog Logs stream.
+sidebar:
+  order: 7
+---
+
+```ts
+import { createPostHogStream } from "logwharf/posthog";
+```
+
+Server only. Sends lines to [PostHog Logs](https://posthog.com/docs/logs). [The PostHog guide](/logwharf/guides/posthog/) shows the setup.
+
+## `createPostHogStream`
+
+```ts
+function createPostHogStream(options: PostHogOptions): PostHogStream;
+
+interface PostHogStream {
+  write(line: string): void;
+  flush(): Promise<void>;
+}
+```
+
+Batches lines and posts them to `host` + `/i/v1/logs`. `write` never throws and never waits. Call `flush()` before the process exits.
+
+| Option | Type | Default | Meaning |
+|---|---|---|---|
+| `projectKey` | `string` | | the project token, `phc_…`; not a personal API key |
+| `host` | `string` | | `https://us.i.posthog.com`, `https://eu.i.posthog.com` or your own instance |
+| `service` | `string` | | `service.name` in PostHog |
+| `environment` | `string` | | `deployment.environment` in PostHog |
+| `batchSize` | `number` | `500` | lines per request |
+| `intervalMs` | `number` | `2000` | longest time a line waits |
+| `maxQueue` | `number` | `10000` | lines kept while PostHog is unreachable; above it the oldest are dropped |
+| `timeoutMs` | `number` | `10000` | per request |
+| `onError` | `(error: Error) => void` | `console.error` | called when a push fails or lines are dropped. Do not log through the same logger here |
+
+It is [`createOtlpStream`](/logwharf/reference/otlp/) with the PostHog endpoint and `flattenAttributes` on: retries and [the log record](/logwharf/reference/otlp/#how-a-line-becomes-a-log-record) are the same.
