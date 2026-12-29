@@ -1,0 +1,58 @@
+---
+title: SigNoz
+description: Send your server and browser logs to SigNoz, in its cloud or on your own server.
+sidebar:
+  order: 24
+---
+
+[SigNoz](https://signoz.io/docs/) is built on OpenTelemetry, so [`logwharf/otlp`](/logwharf/reference/otlp/) sends every server line there. Browser lines reach your server through [the client log route](/logwharf/start/how-it-works/), so they arrive too, with `source` set to `browser`.
+
+## Send the lines
+
+Create the stream where you configure the server. In Next.js that is `instrumentation.ts`. For SigNoz Cloud:
+
+```ts
+// instrumentation.ts
+import { configureLogger } from "logwharf";
+
+export async function register() {
+  if (process.env.NEXT_RUNTIME !== "nodejs" || !process.env.SIGNOZ_URL || !process.env.SIGNOZ_INGESTION_KEY) {
+    configureLogger({ service: "shop", level: "warn" });
+    return;
+  }
+
+  const { createOtlpStream } = await import("logwharf/otlp");
+  const signoz = createOtlpStream({
+    url: process.env.SIGNOZ_URL, // https://ingest.<region>.signoz.cloud:443,
+    headers: { "signoz-ingestion-key": process.env.SIGNOZ_INGESTION_KEY },
+    resource: { "service.name": "shop", "deployment.environment": "production" },
+    flattenAttributes: true,
+  });
+
+  configureLogger({ service: "shop", level: "warn" }, { streams: [signoz] });
+  // Next.js exits by itself after SIGTERM, once its requests finish; this sends the last batch meanwhile.
+  process.once("SIGTERM", () => void signoz.flush());
+}
+```
+
+On a plain Node.js server, exit yourself after the flush, as in [Grafana and Loki](/logwharf/guides/grafana/#direct-push). Every option is in [the reference](/logwharf/reference/otlp/).
+
+## Self-hosted SigNoz
+
+Set `url` to the collector of SigNoz, port `4318`, and leave out `headers`: a self-hosted SigNoz [has no ingestion key](https://signoz.io/docs/ingestion/cloud-vs-self-hosted/).
+
+```ts
+const signoz = createOtlpStream({
+  url: "http://signoz.internal:4318",
+  resource: { "service.name": "shop", "deployment.environment": "production" },
+  flattenAttributes: true,
+});
+```
+
+The port has no login of its own. Keep it on a private network, or put a proxy with authentication in front of it.
+
+## Filter on fields
+
+With `flattenAttributes: true`, each nested field is an attribute to filter on, such as `error.message` or `http.request.method`. Without it, SigNoz stores the whole `http` object as one JSON text. Numbers and booleans keep their type, and arrays are JSON text in both cases.
+
+`service.name` and `deployment.environment` are resource attributes, and a line with `trace_id` and `span_id` is linked to its trace.

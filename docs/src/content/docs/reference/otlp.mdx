@@ -9,7 +9,9 @@ sidebar:
 import { createOtlpStream } from "logwharf/otlp";
 ```
 
-Server only: it may hold credentials. Sends lines as OTLP/HTTP JSON to an [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/), or to any backend that takes OTLP: Grafana Cloud, Honeycomb, Datadog, New Relic and others. For PostHog, use [`logwharf/posthog`](/logwharf/reference/posthog/).
+Server only: it may hold credentials. Sends lines as OTLP/HTTP JSON to an [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/), or to any backend that takes OTLP as JSON. There are guides for [Sentry](/logwharf/guides/sentry/), [SigNoz](/logwharf/guides/signoz/) and [Axiom](/logwharf/guides/axiom/). For PostHog, use [`logwharf/posthog`](/logwharf/reference/posthog/).
+
+[Datadog](https://docs.datadoghq.com/opentelemetry/setup/agentless/logs) and [New Relic](https://docs.newrelic.com/docs/opentelemetry/best-practices/opentelemetry-otlp/) document OTLP as protobuf only, which this stream does not send. Put a Collector in between.
 
 ```ts
 import { configureLogger } from "logwharf";
