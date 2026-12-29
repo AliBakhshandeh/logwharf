@@ -68,6 +68,10 @@ Anyone can call the client log route, so a browser line can carry any `posthogDi
 
 Nested fields become dotted keys, so each one can be a filter: `error.message`, `http.request.method`, `client.device`. Arrays become JSON text, and `null` is left out.
 
+<Aside type="note">
+This setup follows the documentation of PostHog. It was tested against a local server that stands in for PostHog, not yet against PostHog itself.
+</Aside>
+
 ## Keep lines out of stdout
 
 By default every line is also on stdout. If your platform stores stdout as well and you do not want each line twice, turn it off:
