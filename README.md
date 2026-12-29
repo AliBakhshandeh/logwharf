@@ -325,6 +325,26 @@ configureLogger({ service: "shop", level: "warn" }, { streams: [posthog] });
 
 Lines with a `posthogDistinctId` or `sessionId` field are linked to that person or session replay. [The PostHog guide](https://alibakhshandeh.github.io/logwharf/guides/posthog/) shows how to add them, and the setup for Next.js.
 
+## Send logs to Sentry, SigNoz or Axiom
+
+These take OpenTelemetry logs, so `createOtlpStream` reaches them with a URL and a header. For Sentry Logs:
+
+```ts
+import { configureLogger } from "logwharf";
+import { createOtlpStream } from "logwharf/otlp";
+
+const sentry = createOtlpStream({
+  url: process.env.SENTRY_OTLP_URL!, // https://o<org>.ingest.sentry.io/api/<project>/integration/otlp/v1/logs
+  headers: { "x-sentry-auth": `sentry sentry_key=${process.env.SENTRY_PUBLIC_KEY}` },
+  resource: { "service.name": "shop", "deployment.environment": "production" },
+  flattenAttributes: true, // one attribute per nested field, such as http.request.method
+});
+
+configureLogger({ service: "shop", level: "warn" }, { streams: [sentry] });
+```
+
+The guides have the setup of each: [Sentry](https://alibakhshandeh.github.io/logwharf/guides/sentry/), [SigNoz](https://alibakhshandeh.github.io/logwharf/guides/signoz/), in its cloud or self-hosted, and [Axiom](https://alibakhshandeh.github.io/logwharf/guides/axiom/).
+
 ## Configuration
 
 `configureLogger` and `LogwharfProvider` take these options; everything is optional. The package reads no environment variable.

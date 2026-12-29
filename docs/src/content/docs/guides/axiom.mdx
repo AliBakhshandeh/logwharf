@@ -1,0 +1,52 @@
+---
+title: Axiom
+description: Send your server and browser logs to an Axiom dataset.
+sidebar:
+  order: 25
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+[Axiom](https://axiom.co/docs/send-data/opentelemetry) takes OpenTelemetry logs as JSON, so [`logwharf/otlp`](/logwharf/reference/otlp/) sends every server line there. Browser lines reach your server through [the client log route](/logwharf/start/how-it-works/), so they arrive too, with `source` set to `browser`.
+
+## Send the lines
+
+1. Create a dataset of the kind **Events**, only for these logs. Axiom wants a separate dataset for traces and for metrics.
+2. Create an API token that can ingest into that dataset.
+3. Find your domain under **Settings > General > Edge deployment**: `us-east-1.aws.edge.axiom.co` or `eu-central-1.aws.edge.axiom.co`. It decides where the logs are stored.
+
+Then create the stream where you configure the server. In Next.js that is `instrumentation.ts`:
+
+```ts
+// instrumentation.ts
+import { configureLogger } from "logwharf";
+
+export async function register() {
+  if (process.env.NEXT_RUNTIME !== "nodejs" || !process.env.AXIOM_URL || !process.env.AXIOM_TOKEN || !process.env.AXIOM_DATASET) {
+    configureLogger({ service: "shop", level: "warn" });
+    return;
+  }
+
+  const { createOtlpStream } = await import("logwharf/otlp");
+  const axiom = createOtlpStream({
+    url: process.env.AXIOM_URL, // https://eu-central-1.aws.edge.axiom.co,
+    headers: { Authorization: `Bearer ${process.env.AXIOM_TOKEN}`, "x-axiom-dataset": process.env.AXIOM_DATASET },
+    resource: { "service.name": "shop", "deployment.environment": "production" },
+    flattenAttributes: true,
+  });
+
+  configureLogger({ service: "shop", level: "warn" }, { streams: [axiom] });
+  // Next.js exits by itself after SIGTERM, once its requests finish; this sends the last batch meanwhile.
+  process.once("SIGTERM", () => void axiom.flush());
+}
+```
+
+On a plain Node.js server, exit yourself after the flush, as in [Grafana and Loki](/logwharf/guides/grafana/#direct-push). Every option is in [the reference](/logwharf/reference/otlp/).
+
+## Query fields
+
+`flattenAttributes: true` gives each nested field one dotted key, such as `http.request.method`. In a query, put a key that has dots in brackets and quotes, as Axiom describes for [map fields](https://axiom.co/docs/apl/data-types/map-fields).
+
+<Aside type="note">
+This setup follows the documentation of Axiom. Unlike the [Sentry](/logwharf/guides/sentry/) and [SigNoz](/logwharf/guides/signoz/) guides, it was not tested against the service itself, which has no version to run locally.
+</Aside>
